@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">chargepulse</string>
-    <string name="widget_description">Live estimated wattage, battery %, and temperature.</string>
+    <string name="widget_description">Live estimated wattage, battery percentage, and temperature.</string>
 </resources>
