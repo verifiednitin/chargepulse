@@ -54,6 +54,7 @@ import java.util.Locale
 @Composable
 fun LiveMeterScreen(
     metrics: NormalizedBatteryMetrics,
+    recentPowerHistory: List<Double>,
     settings: CalibrationSettings,
     alerts: ActiveAlerts,
     activeProfile: ChargerProfileEntity?,
@@ -177,106 +178,103 @@ fun LiveMeterScreen(
             GridHairline()
         }
 
-        // Hero Multimeter Readout
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 20.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (metrics.isCharging) "CHARGING POWER (ESTIMATE)" else "NET BATTERY POWER (ESTIMATE)",
-                    style = InstrumentTypography.labelCaps,
-                    color = palette.inkSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-                if (metrics.dualCellApplied) {
-                    Text(
-                        text = "DUAL-CELL x2",
-                        style = InstrumentTypography.labelCaps,
-                        color = palette.accent
-                    )
-                }
+        val rawSourceNote = buildString {
+            append("Sensor: ")
+            when (metrics.detectedUnit) {
+                DetectedUnit.MICROAMPS -> append("uA normalised")
+                DetectedUnit.MILLIAMPS -> append("mA direct")
+                DetectedUnit.UNAVAILABLE -> append("current unavailable")
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = BatteryMath.formatWatts(metrics.wattsEstimate),
-                    style = InstrumentTypography.heroReadout,
-                    color = if (metrics.isCharging) palette.accent else palette.inkPrimary
-                )
-                Text(
-                    text = " W",
-                    style = InstrumentTypography.metricValue,
-                    color = palette.inkSecondary,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "Est. ${BatteryMath.formatMilliamps(metrics.currentMaEstimate)}  |  ${BatteryMath.formatVolts(metrics.voltageVolts)}",
-                style = InstrumentTypography.metricSubValue,
-                color = palette.inkPrimary
-            )
-
-            val rawSourceNote = buildString {
-                append("Sensor: ")
-                when (metrics.detectedUnit) {
-                    DetectedUnit.MICROAMPS -> append("uA normalised")
-                    DetectedUnit.MILLIAMPS -> append("mA direct")
-                    DetectedUnit.UNAVAILABLE -> append("current unavailable")
-                }
-                if (metrics.polarityInvertedDetected) append(" | sign inverted")
-                if (metrics.usedAverageFallback) append(" | avg fallback")
-                if (metrics.rawCurrentValue != null) append(" (raw ${metrics.rawCurrentValue})")
-            }
-            Text(
-                text = rawSourceNote,
-                style = InstrumentTypography.bodyText,
-                color = palette.inkSecondary,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            if (activeProfile != null) {
-                Text(
-                    text = "Active profile: ${activeProfile.name}",
-                    style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.accent,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+            if (metrics.polarityInvertedDetected) append(" | sign inverted")
+            if (metrics.usedAverageFallback) append(" | avg fallback")
+            if (metrics.rawCurrentValue != null) append(" (raw ${metrics.rawCurrentValue})")
         }
+
+        // Animated Analog Multimeter Dial on Graph Paper
+        AnalogWattMeterDial(
+            watts = metrics.wattsEstimate,
+            currentMa = metrics.currentMaEstimate,
+            voltageVolts = metrics.voltageVolts,
+            isCharging = metrics.isCharging,
+            dualCellApplied = metrics.dualCellApplied,
+            sensorNote = rawSourceNote,
+            activeProfileName = activeProfile?.name
+        )
         GridHairline()
 
-        // 2-column Precision Grid
+        // Live 60s Oscilloscope Trace
+        LiveOscilloscopeTrace(
+            samples = recentPowerHistory,
+            isCharging = metrics.isCharging
+        )
+        GridHairline()
+
+        // 2-column Precision Grid with Ruled Ink Gauges
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
         ) {
-            InstrumentCell(
-                label = "Battery Level",
-                value = "${metrics.levelPct} %",
-                subValue = if (metrics.isFull) "Full status reported" else "Alarm at ${settings.chargeLimitPct}%"
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "BATTERY LEVEL",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.inkSecondary
+                )
+                Text(
+                    text = "${metrics.levelPct} %",
+                    style = InstrumentTypography.metricValue,
+                    color = palette.inkPrimary
+                )
+                RuledLinearInkGauge(
+                    fraction = metrics.levelPct / 100f,
+                    markerFraction = settings.chargeLimitPct / 100f,
+                    fillColor = if (metrics.levelPct >= settings.chargeLimitPct) palette.danger else palette.accent
+                )
+                Text(
+                    text = if (metrics.isFull) "Full status reported" else "Limit mark at ${settings.chargeLimitPct}%",
+                    style = InstrumentTypography.bodyText,
+                    color = palette.inkSecondary
+                )
+            }
             Box(
                 modifier = Modifier
                     .width(1.dp)
                     .fillMaxHeight()
                     .background(palette.gridLine)
             )
-            InstrumentCell(
-                label = "Temperature",
-                value = BatteryMath.formatTemp(metrics.temperatureCelsius),
-                valueColor = if (metrics.temperatureCelsius >= settings.highTempThresholdC) palette.danger else palette.inkPrimary,
-                subValue = if (metrics.temperatureCelsius >= settings.highTempThresholdC) "Above threshold" else "Nominal"
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "TEMPERATURE",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.inkSecondary
+                )
+                Text(
+                    text = BatteryMath.formatTemp(metrics.temperatureCelsius),
+                    style = InstrumentTypography.metricValue,
+                    color = if (metrics.temperatureCelsius >= settings.highTempThresholdC) palette.danger else palette.inkPrimary
+                )
+                RuledLinearInkGauge(
+                    fraction = ((metrics.temperatureCelsius - 15.0) / 40.0).toFloat(),
+                    markerFraction = ((settings.highTempThresholdC - 15.0) / 40.0).toFloat(),
+                    fillColor = if (metrics.temperatureCelsius >= settings.highTempThresholdC) palette.danger else palette.inkPrimary
+                )
+                Text(
+                    text = if (metrics.temperatureCelsius >= settings.highTempThresholdC) "Above ${settings.highTempThresholdC.toInt()}°C mark" else "Nominal (${settings.highTempThresholdC.toInt()}°C limit)",
+                    style = InstrumentTypography.bodyText,
+                    color = palette.inkSecondary
+                )
+            }
         }
         GridHairline()
 

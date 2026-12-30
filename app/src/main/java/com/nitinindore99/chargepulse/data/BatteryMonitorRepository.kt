@@ -30,6 +30,9 @@ class BatteryMonitorRepository(
     private val _metrics = MutableStateFlow(NormalizedBatteryMetrics.empty())
     val metrics: StateFlow<NormalizedBatteryMetrics> = _metrics.asStateFlow()
 
+    private val _recentPowerHistory = MutableStateFlow<List<Double>>(emptyList())
+    val recentPowerHistory: StateFlow<List<Double>> = _recentPowerHistory.asStateFlow()
+
     @Volatile
     private var latestSettings = CalibrationSettings()
 
@@ -37,21 +40,25 @@ class BatteryMonitorRepository(
         scope.launch {
             settingsRepository.settingsFlow.collect { settings ->
                 latestSettings = settings
-                refreshOnce()
+                refreshOnce(recordHistory = false)
             }
         }
         scope.launch {
             while (isActive) {
-                refreshOnce()
+                refreshOnce(recordHistory = true)
                 delay(1000L)
             }
         }
     }
 
-    fun refreshOnce(): NormalizedBatteryMetrics {
+    fun refreshOnce(recordHistory: Boolean = false): NormalizedBatteryMetrics {
         val raw = readRawBattery()
         val normalized = BatteryMath.normalizeReading(raw, latestSettings)
         _metrics.value = normalized
+        if (recordHistory) {
+            val updated = (_recentPowerHistory.value + normalized.wattsEstimate).takeLast(60)
+            _recentPowerHistory.value = updated
+        }
         return normalized
     }
 

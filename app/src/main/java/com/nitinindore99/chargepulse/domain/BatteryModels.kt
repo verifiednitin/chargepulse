@@ -52,7 +52,7 @@ data class CalibrationSettings(
     val slowChargerThresholdWatts: Double = 7.0,
     val slowChargerWarningEnabled: Boolean = true,
     val activeProfileId: Long? = null,
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val statusBarEnabled: Boolean = false
 )
 

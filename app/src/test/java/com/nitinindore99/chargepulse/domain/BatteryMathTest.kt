@@ -147,4 +147,12 @@ class BatteryMathTest {
         )
         assertNull(etaNotCharging)
     }
+
+    @Test
+    fun `chooses appropriate analog dial scale range`() {
+        assertEquals(15.0, com.nitinindore99.chargepulse.ui.meter.MeterScaleMath.chooseDialScaleWatts(8.5), 0.01)
+        assertEquals(30.0, com.nitinindore99.chargepulse.ui.meter.MeterScaleMath.chooseDialScaleWatts(24.0), 0.01)
+        assertEquals(60.0, com.nitinindore99.chargepulse.ui.meter.MeterScaleMath.chooseDialScaleWatts(45.0), 0.01)
+        assertEquals(120.0, com.nitinindore99.chargepulse.ui.meter.MeterScaleMath.chooseDialScaleWatts(95.0), 0.01)
+    }
 }

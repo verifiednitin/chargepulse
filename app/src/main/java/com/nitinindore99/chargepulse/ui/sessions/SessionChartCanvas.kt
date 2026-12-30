@@ -22,6 +22,7 @@ import com.nitinindore99.chargepulse.data.db.ChargeSampleEntity
 import com.nitinindore99.chargepulse.domain.BatteryMath
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
+import com.nitinindore99.chargepulse.ui.theme.draftingPaperGrid
 import kotlin.math.max
 
 @Composable
@@ -74,7 +75,8 @@ fun SessionChartCanvas(
                 .fillMaxWidth()
                 .height(140.dp)
                 .border(1.dp, palette.gridLine)
-                .background(palette.surfaceSubtle)
+                .background(palette.background)
+                .draftingPaperGrid(palette.paperGridMinor)
         ) {
             Canvas(
                 modifier = Modifier

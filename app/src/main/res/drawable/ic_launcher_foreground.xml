@@ -4,16 +4,54 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Precision multimeter pulse trace -->
+    <!-- Outer drafted ink instrument bezel -->
     <path
-        android:pathData="M24,54 L38,54 L45,32 L54,76 L63,40 L70,54 L84,54"
-        android:strokeWidth="5.5"
-        android:strokeColor="#F59E0B"
-        android:strokeLineCap="square"
-        android:strokeLineJoin="miter" />
-    <!-- Outer instrument frame -->
+        android:fillColor="#EFE9D8"
+        android:pathData="M54,20 A34,34 0 1,1 53.99,20 Z"
+        android:strokeWidth="2.8"
+        android:strokeColor="#18202C" />
+
+    <!-- Inner technical scale arc (240 deg sweep from lower-left to lower-right) -->
     <path
-        android:pathData="M22,26 H86 V82 H22 Z"
-        android:strokeWidth="2.5"
-        android:strokeColor="#F2F3EE" />
+        android:pathData="M31.5,67 A26,26 0 1,1 76.5,67"
+        android:strokeWidth="2.4"
+        android:strokeColor="#18202C"
+        android:strokeLineCap="round" />
+
+    <!-- Vermilion highlight arc for 80% target zone -->
+    <path
+        android:pathData="M71,36 A26,26 0 0,1 76.5,67"
+        android:strokeWidth="3.2"
+        android:strokeColor="#C84B14"
+        android:strokeLineCap="round" />
+
+    <!-- Precision radial tick marks -->
+    <path
+        android:pathData="M33,65 L37,62 M28,54 L33,54 M33,40 L37,43 M54,28 L54,33 M75,40 L71,43 M80,54 L75,54 M75,65 L71,62"
+        android:strokeWidth="2.0"
+        android:strokeColor="#18202C"
+        android:strokeLineCap="round" />
+
+    <!-- Analog meter needle pointing to ~27W active zone -->
+    <path
+        android:pathData="M54,56 L72,41"
+        android:strokeWidth="3.4"
+        android:strokeColor="#C84B14"
+        android:strokeLineCap="round" />
+
+    <!-- Central jewel pivot -->
+    <path
+        android:fillColor="#18202C"
+        android:pathData="M54,51 A5,5 0 1,1 53.99,51 Z" />
+    <path
+        android:fillColor="#F7F3E8"
+        android:pathData="M54,54 A2,2 0 1,1 53.99,54 Z" />
+
+    <!-- Engraved pulse mark below pivot -->
+    <path
+        android:pathData="M41,72 L47,72 L50,66 L54,77 L58,69 L61,72 L67,72"
+        android:strokeWidth="2.2"
+        android:strokeColor="#18202C"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

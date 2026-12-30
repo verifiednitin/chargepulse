@@ -23,13 +23,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nitinindore99.chargepulse.data.BatteryMonitorRepository
 import com.nitinindore99.chargepulse.data.DataPortabilityManager
 import com.nitinindore99.chargepulse.data.SettingsRepository
+import com.nitinindore99.chargepulse.data.UsageStatsRepository
 import com.nitinindore99.chargepulse.data.db.ChargePulseDao
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
 import com.nitinindore99.chargepulse.service.ChargeAlarmController
+import com.nitinindore99.chargepulse.ui.apps.TopAppsScreen
 import com.nitinindore99.chargepulse.ui.chargers.ChargersHealthScreen
 import com.nitinindore99.chargepulse.ui.components.GridHairline
 import com.nitinindore99.chargepulse.ui.meter.LiveMeterScreen
@@ -43,6 +46,7 @@ import kotlinx.coroutines.launch
 enum class AppTab(val label: String) {
     METER("METER"),
     SESSIONS("SESSIONS"),
+    APPS("APPS"),
     CHARGERS("CHARGERS"),
     MORE("MORE")
 }
@@ -53,9 +57,11 @@ fun ChargePulseApp(
     settingsRepository: SettingsRepository,
     alarmController: ChargeAlarmController,
     dao: ChargePulseDao,
-    portabilityManager: DataPortabilityManager
+    portabilityManager: DataPortabilityManager,
+    usageStatsRepository: UsageStatsRepository
 ) {
     val metrics by batteryRepository.metrics.collectAsStateWithLifecycle()
+    val recentPowerHistory by batteryRepository.recentPowerHistory.collectAsStateWithLifecycle()
     val settings by settingsRepository.settingsFlow.collectAsStateWithLifecycle(
         initialValue = CalibrationSettings()
     )
@@ -79,6 +85,7 @@ fun ChargePulseApp(
                 when (activeTab) {
                     AppTab.METER -> LiveMeterScreen(
                         metrics = metrics,
+                        recentPowerHistory = recentPowerHistory,
                         settings = settings,
                         alerts = alerts,
                         activeProfile = activeProfile,
@@ -92,6 +99,11 @@ fun ChargePulseApp(
                         onSetThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } }
                     )
                     AppTab.SESSIONS -> SessionsScreen(dao = dao)
+                    AppTab.APPS -> TopAppsScreen(
+                        usageStatsRepository = usageStatsRepository,
+                        metrics = metrics,
+                        settings = settings
+                    )
                     AppTab.CHARGERS -> ChargersHealthScreen(
                         dao = dao,
                         settings = settings,
@@ -149,9 +161,13 @@ fun ChargePulseApp(
                         Text(
                             text = tab.label,
                             style = InstrumentTypography.labelCaps.copy(
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             ),
-                            color = if (selected) palette.onAccent else palette.inkPrimary
+                            color = if (selected) palette.onAccent else palette.inkPrimary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

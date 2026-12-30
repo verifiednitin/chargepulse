@@ -17,7 +17,8 @@ class MainActivity : ComponentActivity() {
                 settingsRepository = app.settingsRepository,
                 alarmController = app.chargeAlarmController,
                 dao = app.database.dao(),
-                portabilityManager = app.dataPortabilityManager
+                portabilityManager = app.dataPortabilityManager,
+                usageStatsRepository = app.usageStatsRepository
             )
         }
     }

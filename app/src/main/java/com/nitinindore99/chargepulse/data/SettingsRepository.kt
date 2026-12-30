@@ -60,7 +60,7 @@ class SettingsRepository(private val context: Context) {
             activeProfileId = prefs[Keys.ACTIVE_PROFILE_ID]?.takeIf { it > 0L },
             themeMode = prefs[Keys.THEME_MODE]?.let { name ->
                 AppThemeMode.entries.firstOrNull { it.name == name }
-            } ?: AppThemeMode.SYSTEM,
+            } ?: AppThemeMode.LIGHT,
             statusBarEnabled = prefs[Keys.STATUS_BAR_ENABLED] ?: false
         )
     }
