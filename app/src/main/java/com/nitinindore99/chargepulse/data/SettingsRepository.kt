@@ -30,6 +30,7 @@ class SettingsRepository(private val context: Context) {
         val DESIGN_CAPACITY_MAH = doublePreferencesKey("design_capacity_mah")
         val CHARGE_LIMIT_PCT = intPreferencesKey("charge_limit_pct")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val STATUS_BAR_ENABLED = booleanPreferencesKey("status_bar_enabled")
     }
 
     val settingsFlow: Flow<CalibrationSettings> = context.chargePulseDataStore.data.map { prefs ->
@@ -46,7 +47,8 @@ class SettingsRepository(private val context: Context) {
             chargeLimitPct = prefs[Keys.CHARGE_LIMIT_PCT] ?: 80,
             themeMode = prefs[Keys.THEME_MODE]?.let { name ->
                 AppThemeMode.entries.firstOrNull { it.name == name }
-            } ?: AppThemeMode.SYSTEM
+            } ?: AppThemeMode.SYSTEM,
+            statusBarEnabled = prefs[Keys.STATUS_BAR_ENABLED] ?: false
         )
     }
 
@@ -74,5 +76,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: AppThemeMode) {
         context.chargePulseDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setStatusBarEnabled(enabled: Boolean) {
+        context.chargePulseDataStore.edit { it[Keys.STATUS_BAR_ENABLED] = enabled }
     }
 }

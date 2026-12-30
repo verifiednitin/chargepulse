@@ -29,6 +29,7 @@ import com.nitinindore99.chargepulse.data.SettingsRepository
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
 import com.nitinindore99.chargepulse.ui.components.GridHairline
 import com.nitinindore99.chargepulse.ui.meter.LiveMeterScreen
+import com.nitinindore99.chargepulse.ui.more.MoreScreen
 import com.nitinindore99.chargepulse.ui.theme.ChargePulseTheme
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
@@ -83,9 +84,11 @@ fun ChargePulseApp(
                         title = "CHARGERS & HEALTH TREND",
                         detail = "Charger/cable rankings, battery capacity trend, and idle drain report are scheduled for Stage 4."
                     )
-                    AppTab.MORE -> StagePlaceholderScreen(
-                        title = "ALERTS, BACKUP & ABOUT",
-                        detail = "Charge-limit alarm, CSV export, backup/restore, and Share APK are scheduled for Stages 2, 4, and 5."
+                    AppTab.MORE -> MoreScreen(
+                        settings = settings,
+                        onSetStatusBarEnabled = {
+                            scope.launch { settingsRepository.setStatusBarEnabled(it) }
+                        }
                     )
                 }
             }

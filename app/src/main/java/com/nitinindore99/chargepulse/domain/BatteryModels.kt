@@ -46,7 +46,8 @@ data class CalibrationSettings(
     val polarityMode: CurrentPolarityMode = CurrentPolarityMode.AUTO,
     val designCapacityMah: Double = 4500.0,
     val chargeLimitPct: Int = 80,
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val statusBarEnabled: Boolean = false
 )
 
 data class RawBatteryReading(
