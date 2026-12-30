@@ -26,10 +26,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nitinindore99.chargepulse.data.BatteryMonitorRepository
 import com.nitinindore99.chargepulse.data.SettingsRepository
+import com.nitinindore99.chargepulse.data.db.ChargePulseDao
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
 import com.nitinindore99.chargepulse.ui.components.GridHairline
 import com.nitinindore99.chargepulse.ui.meter.LiveMeterScreen
 import com.nitinindore99.chargepulse.ui.more.MoreScreen
+import com.nitinindore99.chargepulse.ui.sessions.SessionsScreen
 import com.nitinindore99.chargepulse.ui.theme.ChargePulseTheme
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
@@ -45,7 +47,8 @@ enum class AppTab(val label: String) {
 @Composable
 fun ChargePulseApp(
     batteryRepository: BatteryMonitorRepository,
-    settingsRepository: SettingsRepository
+    settingsRepository: SettingsRepository,
+    dao: ChargePulseDao
 ) {
     val metrics by batteryRepository.metrics.collectAsStateWithLifecycle()
     val settings by settingsRepository.settingsFlow.collectAsStateWithLifecycle(
@@ -76,10 +79,7 @@ fun ChargePulseApp(
                         onSetPolarityMode = { scope.launch { settingsRepository.setPolarityMode(it) } },
                         onSetThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } }
                     )
-                    AppTab.SESSIONS -> StagePlaceholderScreen(
-                        title = "SESSIONS & GRAPHS",
-                        detail = "Auto-recorded sessions, Watt/% graphs, and range-matched speed comparisons are scheduled for Stage 3."
-                    )
+                    AppTab.SESSIONS -> SessionsScreen(dao = dao)
                     AppTab.CHARGERS -> StagePlaceholderScreen(
                         title = "CHARGERS & HEALTH TREND",
                         detail = "Charger/cable rankings, battery capacity trend, and idle drain report are scheduled for Stage 4."

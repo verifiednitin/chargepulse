@@ -14,7 +14,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             ChargePulseApp(
                 batteryRepository = app.batteryMonitorRepository,
-                settingsRepository = app.settingsRepository
+                settingsRepository = app.settingsRepository,
+                dao = app.database.dao()
             )
         }
     }
