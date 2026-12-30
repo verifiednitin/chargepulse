@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nitinindore99.chargepulse.data.BatteryMonitorRepository
+import com.nitinindore99.chargepulse.data.DataPortabilityManager
 import com.nitinindore99.chargepulse.data.SettingsRepository
 import com.nitinindore99.chargepulse.data.db.ChargePulseDao
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
@@ -51,7 +52,8 @@ fun ChargePulseApp(
     batteryRepository: BatteryMonitorRepository,
     settingsRepository: SettingsRepository,
     alarmController: ChargeAlarmController,
-    dao: ChargePulseDao
+    dao: ChargePulseDao,
+    portabilityManager: DataPortabilityManager
 ) {
     val metrics by batteryRepository.metrics.collectAsStateWithLifecycle()
     val settings by settingsRepository.settingsFlow.collectAsStateWithLifecycle(
@@ -99,6 +101,7 @@ fun ChargePulseApp(
                     )
                     AppTab.MORE -> MoreScreen(
                         settings = settings,
+                        portabilityManager = portabilityManager,
                         onSetStatusBarEnabled = {
                             scope.launch { settingsRepository.setStatusBarEnabled(it) }
                         },

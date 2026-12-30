@@ -73,6 +73,10 @@ class ChargeMonitorService : Service() {
             app.batteryMonitorRepository.metrics.collectLatest { metrics ->
                 updateRunningSessionAverage(metrics)
                 notificationManager.notify(NOTIFICATION_ID, buildNotification(metrics))
+                com.nitinindore99.chargepulse.widget.ChargePulseWidgetProvider.updateAllWidgets(
+                    this@ChargeMonitorService,
+                    metrics
+                )
             }
         }
 

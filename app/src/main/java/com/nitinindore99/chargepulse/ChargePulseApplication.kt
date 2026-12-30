@@ -2,6 +2,7 @@ package com.nitinindore99.chargepulse
 
 import android.app.Application
 import com.nitinindore99.chargepulse.data.BatteryMonitorRepository
+import com.nitinindore99.chargepulse.data.DataPortabilityManager
 import com.nitinindore99.chargepulse.data.SessionRecorder
 import com.nitinindore99.chargepulse.data.SettingsRepository
 import com.nitinindore99.chargepulse.data.db.ChargePulseDatabase
@@ -18,6 +19,8 @@ class ChargePulseApplication : Application() {
         private set
     lateinit var chargeAlarmController: ChargeAlarmController
         private set
+    lateinit var dataPortabilityManager: DataPortabilityManager
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -26,5 +29,6 @@ class ChargePulseApplication : Application() {
         database = ChargePulseDatabase.getInstance(this)
         sessionRecorder = SessionRecorder(database.dao(), batteryMonitorRepository, settingsRepository)
         chargeAlarmController = ChargeAlarmController(this, batteryMonitorRepository, settingsRepository)
+        dataPortabilityManager = DataPortabilityManager(this, database)
     }
 }

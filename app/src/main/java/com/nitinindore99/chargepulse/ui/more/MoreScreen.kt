@@ -1,11 +1,14 @@
 package com.nitinindore99.chargepulse.ui.more
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nitinindore99.chargepulse.BuildConfig
+import com.nitinindore99.chargepulse.data.DataPortabilityManager
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
 import com.nitinindore99.chargepulse.service.ChargeMonitorService
 import com.nitinindore99.chargepulse.service.ServiceDiagnostics
@@ -43,11 +49,13 @@ import com.nitinindore99.chargepulse.ui.components.InstrumentSectionHeader
 import com.nitinindore99.chargepulse.ui.components.InstrumentToggleChip
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
 fun MoreScreen(
     settings: CalibrationSettings,
+    portabilityManager: DataPortabilityManager,
     onSetStatusBarEnabled: (Boolean) -> Unit,
     onSetChargeLimitPct: (Int) -> Unit,
     onSetChargeLimitAlarmEnabled: (Boolean) -> Unit,
@@ -61,9 +69,11 @@ fun MoreScreen(
     val context = LocalContext.current
     val palette = LocalInstrumentPalette.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
 
     var diagnostics by remember { mutableStateOf(ServiceDiagnostics.inspect(context)) }
     var serviceNotice by remember { mutableStateOf<String?>(null) }
+    var dataStatusMessage by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -86,6 +96,54 @@ fun MoreScreen(
         } else {
             onSetStatusBarEnabled(false)
             serviceNotice = "Notification permission denied. Status bar wattage requires notification access."
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching { portabilityManager.exportSessionsCsvToUri(uri) }
+                    .onSuccess { count ->
+                        dataStatusMessage = "Exported $count sessions to CSV."
+                    }
+                    .onFailure { e ->
+                        dataStatusMessage = "CSV export failed: ${e.message}"
+                    }
+            }
+        }
+    }
+
+    val backupJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching { portabilityManager.exportBackupJsonToUri(uri) }
+                    .onSuccess { payload ->
+                        dataStatusMessage = "Backup saved (${payload.sessions.size} sessions, ${payload.profiles.size} profiles)."
+                    }
+                    .onFailure { e ->
+                        dataStatusMessage = "Backup failed: ${e.message}"
+                    }
+            }
+        }
+    }
+
+    val restoreJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching { portabilityManager.restoreBackupJsonFromUri(uri) }
+                    .onSuccess { payload ->
+                        dataStatusMessage = "Restored ${payload.sessions.size} sessions and ${payload.profiles.size} profiles."
+                    }
+                    .onFailure { e ->
+                        dataStatusMessage = "Restore failed: ${e.message}"
+                    }
+            }
         }
     }
 
@@ -367,12 +425,12 @@ fun MoreScreen(
                 color = palette.inkSecondary
             )
         }
-
         GridHairline()
 
+        // Section 3: Data Export & Local Backup
         InstrumentSectionHeader(
-            title = "ABOUT CHARGEPULSE",
-            rightTag = "OFFLINE"
+            title = "CSV EXPORT & LOCAL BACKUP",
+            rightTag = "NO CLOUD"
         )
         GridHairline()
 
@@ -380,7 +438,53 @@ fun MoreScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                InstrumentToggleChip(
+                    label = "EXPORT CSV",
+                    selected = false,
+                    onClick = { exportCsvLauncher.launch("chargepulse-sessions.csv") },
+                    modifier = Modifier.weight(1f)
+                )
+                InstrumentToggleChip(
+                    label = "SAVE BACKUP",
+                    selected = false,
+                    onClick = { backupJsonLauncher.launch("chargepulse-backup.json") },
+                    modifier = Modifier.weight(1f)
+                )
+                InstrumentToggleChip(
+                    label = "RESTORE",
+                    selected = false,
+                    onClick = { restoreJsonLauncher.launch(arrayOf("application/json", "text/*")) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (dataStatusMessage != null) {
+                Text(
+                    text = dataStatusMessage!!,
+                    style = InstrumentTypography.bodyText,
+                    color = palette.accent
+                )
+            }
+        }
+        GridHairline()
+
+        // Section 4: About & Share APK
+        InstrumentSectionHeader(
+            title = "ABOUT CHARGEPULSE",
+            rightTag = "v${BuildConfig.VERSION_NAME}"
+        )
+        GridHairline()
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = "Developer: Nithin Rajput",
@@ -389,13 +493,36 @@ fun MoreScreen(
             )
             Text(
                 text = "GitHub: github.com/nitinindore99",
+                style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.accent,
+                modifier = Modifier.clickable {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nitinindore99"))
+                        )
+                    }
+                }
+            )
+            Text(
+                text = "Strictly offline. Zero ads, zero analytics, and no INTERNET permission.",
                 style = InstrumentTypography.bodyText,
                 color = palette.inkSecondary
             )
-            Text(
-                text = "CSV export, local backup/restore, and Share APK arrive in Stage 5.",
-                style = InstrumentTypography.bodyText,
-                color = palette.inkSecondary
+            Spacer(modifier = Modifier.height(4.dp))
+            InstrumentToggleChip(
+                label = "SHARE UNIVERSAL APK",
+                selected = true,
+                onClick = {
+                    scope.launch {
+                        runCatching {
+                            val shareIntent = portabilityManager.prepareShareApkIntent()
+                            context.startActivity(Intent.createChooser(shareIntent, "Share chargepulse APK"))
+                        }.onFailure { e ->
+                            dataStatusMessage = "Share APK failed: ${e.message}"
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
             )
         }
         GridHairline()
