@@ -28,6 +28,8 @@ import com.nitinindore99.chargepulse.data.BatteryMonitorRepository
 import com.nitinindore99.chargepulse.data.SettingsRepository
 import com.nitinindore99.chargepulse.data.db.ChargePulseDao
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
+import com.nitinindore99.chargepulse.service.ChargeAlarmController
+import com.nitinindore99.chargepulse.ui.chargers.ChargersHealthScreen
 import com.nitinindore99.chargepulse.ui.components.GridHairline
 import com.nitinindore99.chargepulse.ui.meter.LiveMeterScreen
 import com.nitinindore99.chargepulse.ui.more.MoreScreen
@@ -48,12 +50,17 @@ enum class AppTab(val label: String) {
 fun ChargePulseApp(
     batteryRepository: BatteryMonitorRepository,
     settingsRepository: SettingsRepository,
+    alarmController: ChargeAlarmController,
     dao: ChargePulseDao
 ) {
     val metrics by batteryRepository.metrics.collectAsStateWithLifecycle()
     val settings by settingsRepository.settingsFlow.collectAsStateWithLifecycle(
         initialValue = CalibrationSettings()
     )
+    val alerts by alarmController.activeAlerts.collectAsStateWithLifecycle()
+    val profiles by dao.observeProfiles().collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeProfile = profiles.firstOrNull { it.id == settings.activeProfileId }
+
     val scope = rememberCoroutineScope()
     var activeTab by rememberSaveable { mutableStateOf(AppTab.METER) }
 
@@ -71,6 +78,9 @@ fun ChargePulseApp(
                     AppTab.METER -> LiveMeterScreen(
                         metrics = metrics,
                         settings = settings,
+                        alerts = alerts,
+                        activeProfile = activeProfile,
+                        onSilenceAlarm = { alarmController.silenceCurrentPlugSession() },
                         onSetDualCell = { scope.launch { settingsRepository.setDualCell(it) } },
                         onSetCalibrationFactor = {
                             scope.launch { settingsRepository.setCalibrationFactor(it) }
@@ -80,14 +90,38 @@ fun ChargePulseApp(
                         onSetThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } }
                     )
                     AppTab.SESSIONS -> SessionsScreen(dao = dao)
-                    AppTab.CHARGERS -> StagePlaceholderScreen(
-                        title = "CHARGERS & HEALTH TREND",
-                        detail = "Charger/cable rankings, battery capacity trend, and idle drain report are scheduled for Stage 4."
+                    AppTab.CHARGERS -> ChargersHealthScreen(
+                        dao = dao,
+                        settings = settings,
+                        onSelectActiveProfile = {
+                            scope.launch { settingsRepository.setActiveProfileId(it) }
+                        }
                     )
                     AppTab.MORE -> MoreScreen(
                         settings = settings,
                         onSetStatusBarEnabled = {
                             scope.launch { settingsRepository.setStatusBarEnabled(it) }
+                        },
+                        onSetChargeLimitPct = {
+                            scope.launch { settingsRepository.setChargeLimitPct(it) }
+                        },
+                        onSetChargeLimitAlarmEnabled = {
+                            scope.launch { settingsRepository.setChargeLimitAlarmEnabled(it) }
+                        },
+                        onSetHighTempThresholdC = {
+                            scope.launch { settingsRepository.setHighTempThresholdC(it) }
+                        },
+                        onSetHighTempAlarmEnabled = {
+                            scope.launch { settingsRepository.setHighTempAlarmEnabled(it) }
+                        },
+                        onSetSlowChargerThresholdWatts = {
+                            scope.launch { settingsRepository.setSlowChargerThresholdWatts(it) }
+                        },
+                        onSetSlowChargerWarningEnabled = {
+                            scope.launch { settingsRepository.setSlowChargerWarningEnabled(it) }
+                        },
+                        onSetDesignCapacityMah = {
+                            scope.launch { settingsRepository.setDesignCapacityMah(it) }
                         }
                     )
                 }
@@ -120,31 +154,5 @@ fun ChargePulseApp(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StagePlaceholderScreen(
-    title: String,
-    detail: String
-) {
-    val palette = LocalInstrumentPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .padding(16.dp)
-    ) {
-        Text(
-            text = title,
-            style = InstrumentTypography.labelCaps.copy(fontWeight = FontWeight.Bold),
-            color = palette.accent
-        )
-        Text(
-            text = detail,
-            style = InstrumentTypography.bodyText,
-            color = palette.inkSecondary,
-            modifier = Modifier.padding(top = 8.dp)
-        )
     }
 }

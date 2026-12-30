@@ -29,8 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nitinindore99.chargepulse.data.db.ChargerProfileEntity
+import com.nitinindore99.chargepulse.domain.ActiveAlerts
 import com.nitinindore99.chargepulse.domain.AppThemeMode
 import com.nitinindore99.chargepulse.domain.BatteryMath
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
@@ -38,6 +41,7 @@ import com.nitinindore99.chargepulse.domain.CurrentPolarityMode
 import com.nitinindore99.chargepulse.domain.CurrentUnitMode
 import com.nitinindore99.chargepulse.domain.DetectedUnit
 import com.nitinindore99.chargepulse.domain.NormalizedBatteryMetrics
+import com.nitinindore99.chargepulse.service.ServiceDiagnostics
 import com.nitinindore99.chargepulse.ui.components.GridHairline
 import com.nitinindore99.chargepulse.ui.components.InstrumentCell
 import com.nitinindore99.chargepulse.ui.components.InstrumentSectionHeader
@@ -51,6 +55,9 @@ import java.util.Locale
 fun LiveMeterScreen(
     metrics: NormalizedBatteryMetrics,
     settings: CalibrationSettings,
+    alerts: ActiveAlerts,
+    activeProfile: ChargerProfileEntity?,
+    onSilenceAlarm: () -> Unit,
     onSetDualCell: (Boolean) -> Unit,
     onSetCalibrationFactor: (Double) -> Unit,
     onSetUnitMode: (CurrentUnitMode) -> Unit,
@@ -58,6 +65,7 @@ fun LiveMeterScreen(
     onSetThemeMode: (AppThemeMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val palette = LocalInstrumentPalette.current
     val reducedMotion = LocalReducedMotion.current
     var showCalibration by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +116,67 @@ fun LiveMeterScreen(
         }
         GridHairline()
 
+        // Active Alarms & Warnings Banner
+        if (alerts.shouldRingChargeLimitAlarm || alerts.shouldRingHighTempAlarm || alerts.showSlowChargerWarning) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.surfaceSubtle)
+                    .border(1.dp, palette.danger)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (alerts.shouldRingChargeLimitAlarm) {
+                    Text(
+                        text = "CHARGE LIMIT REACHED (${metrics.levelPct}% >= ${settings.chargeLimitPct}%)",
+                        style = InstrumentTypography.labelCaps.copy(fontWeight = FontWeight.Bold),
+                        color = palette.danger
+                    )
+                    Text(
+                        text = "Unplug the charger now. ChargePulse rings an alarm but cannot stop charging itself.",
+                        style = InstrumentTypography.bodyText,
+                        color = palette.inkPrimary
+                    )
+                }
+                if (alerts.shouldRingHighTempAlarm) {
+                    Text(
+                        text = "HIGH TEMPERATURE ALARM (${BatteryMath.formatTemp(metrics.temperatureCelsius)})",
+                        style = InstrumentTypography.labelCaps.copy(fontWeight = FontWeight.Bold),
+                        color = palette.danger
+                    )
+                }
+                if (alerts.showSlowChargerWarning) {
+                    Text(
+                        text = "SLOW CHARGER WARNING (${BatteryMath.formatWatts(metrics.wattsEstimate)} W < ${settings.slowChargerThresholdWatts.toInt()} W)",
+                        style = InstrumentTypography.labelCaps.copy(fontWeight = FontWeight.Bold),
+                        color = palette.accent
+                    )
+                    Text(
+                        text = "Check cable seating or adaptor output.",
+                        style = InstrumentTypography.bodyText,
+                        color = palette.inkSecondary
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (alerts.shouldRingChargeLimitAlarm || alerts.shouldRingHighTempAlarm) {
+                        InstrumentToggleChip(
+                            label = "SILENCE ALARM",
+                            selected = true,
+                            onClick = onSilenceAlarm
+                        )
+                    }
+                    if (alerts.shouldRingChargeLimitAlarm) {
+                        InstrumentToggleChip(
+                            label = "PHONE BATTERY SETTINGS",
+                            selected = false,
+                            onClick = { ServiceDiagnostics.openBuiltInBatterySettings(context) }
+                        )
+                    }
+                }
+            }
+            GridHairline()
+        }
+
         // Hero Multimeter Readout
         Column(
             modifier = Modifier
@@ -135,9 +204,7 @@ fun LiveMeterScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                verticalAlignment = Alignment.Bottom
-            ) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = BatteryMath.formatWatts(metrics.wattsEstimate),
                     style = InstrumentTypography.heroReadout,
@@ -176,6 +243,14 @@ fun LiveMeterScreen(
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            if (activeProfile != null) {
+                Text(
+                    text = "Active profile: ${activeProfile.name}",
+                    style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.accent,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
         GridHairline()
 
@@ -188,7 +263,7 @@ fun LiveMeterScreen(
             InstrumentCell(
                 label = "Battery Level",
                 value = "${metrics.levelPct} %",
-                subValue = if (metrics.isFull) "Full status reported" else null
+                subValue = if (metrics.isFull) "Full status reported" else "Alarm at ${settings.chargeLimitPct}%"
             )
             Box(
                 modifier = Modifier
@@ -199,8 +274,8 @@ fun LiveMeterScreen(
             InstrumentCell(
                 label = "Temperature",
                 value = BatteryMath.formatTemp(metrics.temperatureCelsius),
-                valueColor = if (metrics.temperatureCelsius >= 42.0) palette.danger else palette.inkPrimary,
-                subValue = if (metrics.temperatureCelsius >= 42.0) "Warm battery" else "Nominal"
+                valueColor = if (metrics.temperatureCelsius >= settings.highTempThresholdC) palette.danger else palette.inkPrimary,
+                subValue = if (metrics.temperatureCelsius >= settings.highTempThresholdC) "Above threshold" else "Nominal"
             )
         }
         GridHairline()

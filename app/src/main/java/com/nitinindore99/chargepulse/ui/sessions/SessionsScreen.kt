@@ -37,6 +37,7 @@ import com.nitinindore99.chargepulse.ui.components.InstrumentSectionHeader
 import com.nitinindore99.chargepulse.ui.components.InstrumentToggleChip
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -274,6 +275,33 @@ private fun SessionRowItem(
         if (isExpanded) {
             val samples by dao.observeSamplesForSession(session.id)
                 .collectAsStateWithLifecycle(initialValue = emptyList())
+            val profiles by dao.observeProfiles()
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+            if (profiles.isNotEmpty()) {
+                Text(
+                    text = "ASSIGN CHARGER PROFILE",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.inkSecondary
+                )
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    profiles.forEach { profile ->
+                        InstrumentToggleChip(
+                            label = profile.name,
+                            selected = session.profileId == profile.id,
+                            onClick = {
+                                val nextId = if (session.profileId == profile.id) null else profile.id
+                                scope.launch { dao.assignProfileToSession(session.id, nextId) }
+                            }
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(6.dp))
             SessionChartCanvas(samples = samples)
         }

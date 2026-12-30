@@ -40,17 +40,22 @@ class ChargeMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            val app = application as ChargePulseApplication
-            serviceScope.launch {
-                app.settingsRepository.setStatusBarEnabled(false)
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+        val app = application as ChargePulseApplication
+        when (intent?.action) {
+            ACTION_STOP -> {
+                serviceScope.launch {
+                    app.settingsRepository.setStatusBarEnabled(false)
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                return START_NOT_STICKY
             }
-            return START_NOT_STICKY
+            ACTION_SILENCE_ALARM -> {
+                app.chargeAlarmController.silenceCurrentPlugSession()
+                return START_STICKY
+            }
         }
 
-        val app = application as ChargePulseApplication
         val initialMetrics = app.batteryMonitorRepository.refreshOnce()
         val notification = buildNotification(initialMetrics)
 
@@ -179,6 +184,7 @@ class ChargeMonitorService : Service() {
         const val CHANNEL_ID = "chargepulse_live_meter"
         const val NOTIFICATION_ID = 1001
         const val ACTION_STOP = "com.nitinindore99.chargepulse.action.STOP_MONITOR"
+        const val ACTION_SILENCE_ALARM = "com.nitinindore99.chargepulse.action.SILENCE_ALARM"
 
         fun start(context: Context): Boolean {
             return try {

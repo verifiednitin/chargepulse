@@ -46,6 +46,12 @@ data class CalibrationSettings(
     val polarityMode: CurrentPolarityMode = CurrentPolarityMode.AUTO,
     val designCapacityMah: Double = 4500.0,
     val chargeLimitPct: Int = 80,
+    val chargeLimitAlarmEnabled: Boolean = true,
+    val highTempThresholdC: Double = 42.0,
+    val highTempAlarmEnabled: Boolean = true,
+    val slowChargerThresholdWatts: Double = 7.0,
+    val slowChargerWarningEnabled: Boolean = true,
+    val activeProfileId: Long? = null,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val statusBarEnabled: Boolean = false
 )

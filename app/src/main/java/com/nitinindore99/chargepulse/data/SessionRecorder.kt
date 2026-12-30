@@ -17,7 +17,8 @@ import kotlin.math.max
 
 class SessionRecorder(
     private val dao: ChargePulseDao,
-    private val batteryMonitorRepository: BatteryMonitorRepository
+    private val batteryMonitorRepository: BatteryMonitorRepository,
+    private val settingsRepository: SettingsRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
@@ -33,7 +34,15 @@ class SessionRecorder(
     private var unpluggedStartMs: Long? = null
     private var unpluggedStartPct: Int = -1
 
+    @Volatile
+    private var latestActiveProfileId: Long? = null
+
     init {
+        scope.launch {
+            settingsRepository.settingsFlow.collectLatest { settings ->
+                latestActiveProfileId = settings.activeProfileId
+            }
+        }
         scope.launch {
             restoreOrCloseStaleSession()
             batteryMonitorRepository.metrics.collectLatest { metrics ->
@@ -112,7 +121,7 @@ class SessionRecorder(
                     whAdded = 0.0,
                     maxTempCelsius = metrics.temperatureCelsius,
                     chargerType = metrics.chargerType.label,
-                    profileId = null,
+                    profileId = latestActiveProfileId,
                     isActive = true
                 )
                 val insertedId = dao.insertSession(newSession)

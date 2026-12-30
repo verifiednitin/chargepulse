@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
             ChargePulseApp(
                 batteryRepository = app.batteryMonitorRepository,
                 settingsRepository = app.settingsRepository,
+                alarmController = app.chargeAlarmController,
                 dao = app.database.dao()
             )
         }

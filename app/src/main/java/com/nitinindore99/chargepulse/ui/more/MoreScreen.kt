@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,11 +43,19 @@ import com.nitinindore99.chargepulse.ui.components.InstrumentSectionHeader
 import com.nitinindore99.chargepulse.ui.components.InstrumentToggleChip
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
+import java.util.Locale
 
 @Composable
 fun MoreScreen(
     settings: CalibrationSettings,
     onSetStatusBarEnabled: (Boolean) -> Unit,
+    onSetChargeLimitPct: (Int) -> Unit,
+    onSetChargeLimitAlarmEnabled: (Boolean) -> Unit,
+    onSetHighTempThresholdC: (Double) -> Unit,
+    onSetHighTempAlarmEnabled: (Boolean) -> Unit,
+    onSetSlowChargerThresholdWatts: (Double) -> Unit,
+    onSetSlowChargerWarningEnabled: (Boolean) -> Unit,
+    onSetDesignCapacityMah: (Double) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -88,6 +95,171 @@ fun MoreScreen(
             .background(palette.background)
             .verticalScroll(rememberScrollState())
     ) {
+        // Section 1: Smart Alarms
+        InstrumentSectionHeader(
+            title = "ALARMS & WARNINGS",
+            rightTag = "APP DOES NOT STOP CHARGING"
+        )
+        GridHairline()
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Charge-limit alarm (${settings.chargeLimitPct}%)",
+                        style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = "Rings a loud alarm until unplugged. ChargePulse cannot stop charging by itself.",
+                        style = InstrumentTypography.bodyText,
+                        color = palette.inkSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = settings.chargeLimitAlarmEnabled,
+                    onCheckedChange = onSetChargeLimitAlarmEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = palette.onAccent,
+                        checkedTrackColor = palette.accent
+                    )
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(70, 75, 80, 85, 90).forEach { pct ->
+                    InstrumentToggleChip(
+                        label = "$pct%",
+                        selected = settings.chargeLimitPct == pct,
+                        onClick = { onSetChargeLimitPct(pct) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "If your phone has a built-in 80% charging limit:",
+                    style = InstrumentTypography.bodyText,
+                    color = palette.inkSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                InstrumentToggleChip(
+                    label = "BATTERY SETTINGS",
+                    selected = false,
+                    onClick = { ServiceDiagnostics.openBuiltInBatterySettings(context) }
+                )
+            }
+
+            GridHairline()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "High-temperature alarm (${String.format(Locale.UK, "%.0f °C", settings.highTempThresholdC)})",
+                        style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = "Alerts if battery reaches or exceeds threshold.",
+                        style = InstrumentTypography.bodyText,
+                        color = palette.inkSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = settings.highTempAlarmEnabled,
+                    onCheckedChange = onSetHighTempAlarmEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = palette.onAccent,
+                        checkedTrackColor = palette.accent
+                    )
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(39.0, 41.0, 42.0, 44.0, 45.0).forEach { temp ->
+                    InstrumentToggleChip(
+                        label = "${temp.toInt()}°C",
+                        selected = kotlin.math.abs(settings.highTempThresholdC - temp) < 0.2,
+                        onClick = { onSetHighTempThresholdC(temp) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            GridHairline()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Slow-charger warning (< ${settings.slowChargerThresholdWatts.toInt()} W)",
+                        style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = "Warns below threshold when level is under 85%.",
+                        style = InstrumentTypography.bodyText,
+                        color = palette.inkSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = settings.slowChargerWarningEnabled,
+                    onCheckedChange = onSetSlowChargerWarningEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = palette.onAccent,
+                        checkedTrackColor = palette.accent
+                    )
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(5.0, 7.0, 10.0, 15.0).forEach { w ->
+                    InstrumentToggleChip(
+                        label = "<${w.toInt()}W",
+                        selected = kotlin.math.abs(settings.slowChargerThresholdWatts - w) < 0.2,
+                        onClick = { onSetSlowChargerThresholdWatts(w) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            GridHairline()
+
+            Text(
+                text = "DESIGN BATTERY CAPACITY (FOR HEALTH %)",
+                style = InstrumentTypography.labelCaps,
+                color = palette.inkSecondary
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(4000.0, 4500.0, 5000.0, 5500.0, 6000.0).forEach { mah ->
+                    InstrumentToggleChip(
+                        label = "${(mah / 1000.0)}Ah",
+                        selected = kotlin.math.abs(settings.designCapacityMah - mah) < 50.0,
+                        onClick = { onSetDesignCapacityMah(mah) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+        GridHairline()
+
+        // Section 2: Status Bar & Service
         InstrumentSectionHeader(
             title = "STATUS BAR & FOREGROUND SERVICE",
             rightTag = if (settings.statusBarEnabled) "ACTIVE" else "OFF"
@@ -165,7 +337,6 @@ fun MoreScreen(
 
             GridHairline()
 
-            // Honest Diagnostics Grid
             DiagnosticRow(
                 label = "Notification permission",
                 status = if (diagnostics.notificationPermissionGranted && diagnostics.notificationsEnabledSystemWide) {
@@ -222,7 +393,7 @@ fun MoreScreen(
                 color = palette.inkSecondary
             )
             Text(
-                text = "No ads, no analytics, and no INTERNET permission. Alarms, CSV export, backup, and Share APK arrive in Stages 4–5.",
+                text = "CSV export, local backup/restore, and Share APK arrive in Stage 5.",
                 style = InstrumentTypography.bodyText,
                 color = palette.inkSecondary
             )
