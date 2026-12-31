@@ -190,6 +190,18 @@ fun ChargePulseTheme(
         )
     }
 
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window
+            if (window != null) {
+                val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !useDark
+                controller.isAppearanceLightNavigationBars = !useDark
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalInstrumentPalette provides palette,
         LocalReducedMotion provides reducedMotion

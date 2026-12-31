@@ -46,7 +46,7 @@ object StatusBarWattIconRenderer {
         }
     }
 
-    fun renderBitmap(watts: Double, isCharging: Boolean, sizePx: Int = 64): Bitmap {
+    fun renderBitmap(watts: Double, isCharging: Boolean, sizePx: Int = 96): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.TRANSPARENT)
@@ -56,11 +56,11 @@ object StatusBarWattIconRenderer {
         val topPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
             textSize = when {
-                spec.topLine.length >= 4 -> sizePx * 0.40f
-                spec.topLine.length == 3 -> sizePx * 0.46f
-                else -> sizePx * 0.56f
+                spec.topLine.length >= 4 -> sizePx * 0.44f
+                spec.topLine.length == 3 -> sizePx * 0.50f
+                else -> sizePx * 0.62f
             }
         }
 
@@ -73,8 +73,8 @@ object StatusBarWattIconRenderer {
 
         val cx = sizePx / 2f
         if (spec.bottomLine != null) {
-            val topY = sizePx * 0.54f
-            val bottomY = sizePx * 0.90f
+            val topY = sizePx * 0.58f
+            val bottomY = sizePx * 0.94f
             canvas.drawText(spec.topLine, cx, topY, topPaint)
             canvas.drawText(spec.bottomLine, cx, bottomY, bottomPaint)
         } else {

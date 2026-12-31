@@ -1,5 +1,9 @@
 package com.nitinindore99.chargepulse.ui.meter
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -8,13 +12,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -23,8 +24,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nitinindore99.chargepulse.data.db.ChargerProfileEntity
 import com.nitinindore99.chargepulse.domain.ActiveAlerts
 import com.nitinindore99.chargepulse.domain.AppThemeMode
@@ -41,9 +47,10 @@ import com.nitinindore99.chargepulse.domain.CurrentPolarityMode
 import com.nitinindore99.chargepulse.domain.CurrentUnitMode
 import com.nitinindore99.chargepulse.domain.DetectedUnit
 import com.nitinindore99.chargepulse.domain.NormalizedBatteryMetrics
+import com.nitinindore99.chargepulse.domain.StatusBarMode
+import com.nitinindore99.chargepulse.service.ChargeMonitorService
 import com.nitinindore99.chargepulse.service.ServiceDiagnostics
 import com.nitinindore99.chargepulse.ui.components.GridHairline
-import com.nitinindore99.chargepulse.ui.components.InstrumentCell
 import com.nitinindore99.chargepulse.ui.components.InstrumentSectionHeader
 import com.nitinindore99.chargepulse.ui.components.InstrumentToggleChip
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
@@ -69,7 +76,30 @@ fun LiveMeterScreen(
     val context = LocalContext.current
     val palette = LocalInstrumentPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var showCalibration by rememberSaveable { mutableStateOf(false) }
+    var serviceDiagnostics by remember { mutableStateOf(ServiceDiagnostics.inspect(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                serviceDiagnostics = ServiceDiagnostics.inspect(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        serviceDiagnostics = ServiceDiagnostics.inspect(context)
+        if (granted && (settings.statusBarMode == StatusBarMode.ALWAYS ||
+                (settings.statusBarMode == StatusBarMode.CHARGING_ONLY && metrics.isPlugged))
+        ) {
+            ChargeMonitorService.start(context)
+        }
+    }
 
     val stateBorderColor by animateColorAsState(
         targetValue = if (metrics.isCharging) palette.accent else palette.gridLine,
@@ -116,6 +146,41 @@ fun LiveMeterScreen(
             }
         }
         GridHairline()
+
+        // 1-tap Status Bar Watt Permission Banner when needed
+        val needsNotifGrant = settings.statusBarMode != StatusBarMode.OFF &&
+            (!serviceDiagnostics.notificationPermissionGranted || !serviceDiagnostics.notificationsEnabledSystemWide)
+        if (needsNotifGrant) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.surfaceSubtle)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Allow notifications to show live Watt in the status bar while charging.",
+                    style = InstrumentTypography.bodyText,
+                    color = palette.inkPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                InstrumentToggleChip(
+                    label = "ENABLE",
+                    selected = true,
+                    onClick = {
+                        if (serviceDiagnostics.needsNotificationPermissionPrompt &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        ) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            ServiceDiagnostics.openNotificationSettings(context)
+                        }
+                    }
+                )
+            }
+            GridHairline()
+        }
 
         // Active Alarms & Warnings Banner
         if (alerts.shouldRingChargeLimitAlarm || alerts.shouldRingHighTempAlarm || alerts.showSlowChargerWarning) {
@@ -209,127 +274,28 @@ fun LiveMeterScreen(
         )
         GridHairline()
 
-        // 2-column Precision Grid with Ruled Ink Gauges
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "BATTERY LEVEL",
-                    style = InstrumentTypography.labelCaps,
-                    color = palette.inkSecondary
-                )
-                Text(
-                    text = "${metrics.levelPct} %",
-                    style = InstrumentTypography.metricValue,
-                    color = palette.inkPrimary
-                )
-                RuledLinearInkGauge(
-                    fraction = metrics.levelPct / 100f,
-                    markerFraction = settings.chargeLimitPct / 100f,
-                    fillColor = if (metrics.levelPct >= settings.chargeLimitPct) palette.danger else palette.accent
-                )
-                Text(
-                    text = if (metrics.isFull) "Full status reported" else "Limit mark at ${settings.chargeLimitPct}%",
-                    style = InstrumentTypography.bodyText,
-                    color = palette.inkSecondary
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(palette.gridLine)
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "TEMPERATURE",
-                    style = InstrumentTypography.labelCaps,
-                    color = palette.inkSecondary
-                )
-                Text(
-                    text = BatteryMath.formatTemp(metrics.temperatureCelsius),
-                    style = InstrumentTypography.metricValue,
-                    color = if (metrics.temperatureCelsius >= settings.highTempThresholdC) palette.danger else palette.inkPrimary
-                )
-                RuledLinearInkGauge(
-                    fraction = ((metrics.temperatureCelsius - 15.0) / 40.0).toFloat(),
-                    markerFraction = ((settings.highTempThresholdC - 15.0) / 40.0).toFloat(),
-                    fillColor = if (metrics.temperatureCelsius >= settings.highTempThresholdC) palette.danger else palette.inkPrimary
-                )
-                Text(
-                    text = if (metrics.temperatureCelsius >= settings.highTempThresholdC) "Above ${settings.highTempThresholdC.toInt()}°C mark" else "Nominal (${settings.highTempThresholdC.toInt()}°C limit)",
-                    style = InstrumentTypography.bodyText,
-                    color = palette.inkSecondary
-                )
-            }
-        }
+        // Modern Circular Level Ring & Thermal Arc Probe
+        BatteryAndThermalDeck(
+            levelPct = metrics.levelPct,
+            targetLimitPct = settings.chargeLimitPct,
+            isFull = metrics.isFull,
+            isCharging = metrics.isCharging,
+            temperatureCelsius = metrics.temperatureCelsius,
+            highTempThresholdC = settings.highTempThresholdC
+        )
         GridHairline()
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            InstrumentCell(
-                label = "Charger Type",
-                value = metrics.chargerType.label,
-                subValue = if (metrics.isPlugged) "Power connected" else "On battery"
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(palette.gridLine)
-            )
-            InstrumentCell(
-                label = "Battery Health",
-                value = metrics.healthStatus.label,
-                valueColor = if (metrics.healthStatus.label == "Good") palette.inkPrimary else palette.danger
-            )
-        }
-        GridHairline()
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            InstrumentCell(
-                label = "Cycle Count",
-                value = metrics.cycleCount?.toString() ?: "—",
-                subValue = if (metrics.cycleCount != null) "Device API" else "Not exposed by device"
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(palette.gridLine)
-            )
-            InstrumentCell(
-                label = "Est. To ${metrics.targetPct}%",
-                value = metrics.estimatedMinutesToTarget?.let { "$it min" } ?: "—",
-                subValue = if (metrics.isCharging && metrics.levelPct >= metrics.targetPct) {
-                    "Limit reached"
-                } else if (metrics.isCharging) {
-                    "Estimate only"
-                } else {
-                    "Not charging"
-                }
-            )
-        }
+        // Modern Power Path Schematic & Telemetry Specs
+        ModernPowerFlowAndSpecsDeck(
+            chargerType = metrics.chargerType,
+            isPlugged = metrics.isPlugged,
+            isCharging = metrics.isCharging,
+            healthStatus = metrics.healthStatus,
+            cycleCount = metrics.cycleCount,
+            levelPct = metrics.levelPct,
+            targetPct = metrics.targetPct,
+            estimatedMinutesToTarget = metrics.estimatedMinutesToTarget
+        )
         GridHairline()
 
         // Calibration & Display Section (Expandable)

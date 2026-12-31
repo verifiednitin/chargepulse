@@ -114,8 +114,8 @@ fun ChargePulseApp(
                     AppTab.MORE -> MoreScreen(
                         settings = settings,
                         portabilityManager = portabilityManager,
-                        onSetStatusBarEnabled = {
-                            scope.launch { settingsRepository.setStatusBarEnabled(it) }
+                        onSetStatusBarMode = {
+                            scope.launch { settingsRepository.setStatusBarMode(it) }
                         },
                         onSetChargeLimitPct = {
                             scope.launch { settingsRepository.setChargeLimitPct(it) }

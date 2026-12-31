@@ -39,6 +39,12 @@ enum class AppThemeMode(val label: String) {
     DARK("Dark")
 }
 
+enum class StatusBarMode(val label: String) {
+    CHARGING_ONLY("While Charging"),
+    ALWAYS("Always On"),
+    OFF("Off")
+}
+
 data class CalibrationSettings(
     val dualCellMultiplier: Boolean = false,
     val calibrationFactor: Double = 1.0,
@@ -53,7 +59,8 @@ data class CalibrationSettings(
     val slowChargerWarningEnabled: Boolean = true,
     val activeProfileId: Long? = null,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
-    val statusBarEnabled: Boolean = false
+    val statusBarEnabled: Boolean = true,
+    val statusBarMode: StatusBarMode = StatusBarMode.CHARGING_ONLY
 )
 
 data class RawBatteryReading(

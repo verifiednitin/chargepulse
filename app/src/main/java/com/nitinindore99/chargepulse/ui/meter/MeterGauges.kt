@@ -16,8 +16,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.drawText
@@ -39,7 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nitinindore99.chargepulse.domain.BatteryHealthStatus
 import com.nitinindore99.chargepulse.domain.BatteryMath
+import com.nitinindore99.chargepulse.domain.ChargerType
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
 import com.nitinindore99.chargepulse.ui.theme.LocalReducedMotion
@@ -47,6 +52,7 @@ import com.nitinindore99.chargepulse.ui.theme.draftingPaperGrid
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 object MeterScaleMath {
@@ -164,11 +170,10 @@ fun AnalogWattMeterDial(
                     .height(224.dp)
             ) {
                 val center = Offset(size.width / 2f, size.height * 0.60f)
-                val radius = (minOf(size.width * 0.43f, size.height * 0.52f))
+                val radius = minOf(size.width * 0.43f, size.height * 0.52f)
                 val startDeg = 150f
                 val sweepDeg = 240f
 
-                // Outer drafted bezel ring
                 drawArc(
                     color = palette.gridLine,
                     startAngle = startDeg,
@@ -179,9 +184,8 @@ fun AnalogWattMeterDial(
                     style = Stroke(width = 1.dp.toPx())
                 )
 
-                // Base ink track arc
                 drawArc(
-                    color = palette.inkPrimary.copy(alpha = 0.22f),
+                    color = palette.inkPrimary.copy(alpha = 0.20f),
                     startAngle = startDeg,
                     sweepAngle = sweepDeg,
                     useCenter = false,
@@ -190,7 +194,6 @@ fun AnalogWattMeterDial(
                     style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Butt)
                 )
 
-                // Active ink sweep arc
                 drawArc(
                     color = if (isCharging) palette.accent else palette.inkPrimary,
                     startAngle = startDeg,
@@ -201,7 +204,6 @@ fun AnalogWattMeterDial(
                     style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Butt)
                 )
 
-                // Precision tick marks (30 intervals, major every 5)
                 val totalSteps = 30
                 for (i in 0..totalSteps) {
                     val frac = i / totalSteps.toFloat()
@@ -227,7 +229,7 @@ fun AnalogWattMeterDial(
                     )
 
                     if (isMajor) {
-                        val tickWatt = (maxScaleW * frac).toInt().toString()
+                        val tickWatt = (maxScaleW * frac).roundToInt().toString()
                         val measured = textMeasurer.measure(
                             text = tickWatt,
                             style = InstrumentTypography.labelCaps.copy(
@@ -245,7 +247,6 @@ fun AnalogWattMeterDial(
                     }
                 }
 
-                // Needle pointer
                 val needleDeg = startDeg + sweepDeg * animatedFraction
                 val needleRad = Math.toRadians(needleDeg.toDouble())
                 val tipR = radius - 10.dp.toPx()
@@ -268,7 +269,6 @@ fun AnalogWattMeterDial(
                     cap = StrokeCap.Round
                 )
 
-                // Pivot cap
                 drawCircle(
                     color = palette.inkPrimary,
                     radius = 7.dp.toPx(),
@@ -281,7 +281,6 @@ fun AnalogWattMeterDial(
                 )
             }
 
-            // Digital precision readout nested neatly beneath the pivot
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -377,7 +376,6 @@ fun LiveOscilloscopeTrace(
                 val w = size.width
                 val h = size.height
 
-                // Mid horizontal guide
                 drawLine(
                     color = palette.paperGridMinor,
                     start = Offset(0f, h / 2f),
@@ -415,6 +413,442 @@ fun LiveOscilloscopeTrace(
 }
 
 @Composable
+fun BatteryAndThermalDeck(
+    levelPct: Int,
+    targetLimitPct: Int,
+    isFull: Boolean,
+    isCharging: Boolean,
+    temperatureCelsius: Double,
+    highTempThresholdC: Double,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalInstrumentPalette.current
+    val reducedMotion = LocalReducedMotion.current
+
+    val animatedLevel by animateFloatAsState(
+        targetValue = (levelPct / 100f).coerceIn(0f, 1f),
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "batteryRingSweep"
+    )
+    val tempFractionTarget = ((temperatureCelsius - 15.0) / 40.0).toFloat().coerceIn(0f, 1f)
+    val animatedTemp by animateFloatAsState(
+        targetValue = tempFractionTarget,
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy),
+        label = "thermalArcSweep"
+    )
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(palette.background)
+            .draftingPaperGrid(palette.paperGridMinor)
+    ) {
+        // Left Instrument Tile: Circular Segmented Battery Ring
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "CELL LEVEL",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.inkSecondary
+                )
+                Text(
+                    text = "LIM $targetLimitPct%",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.accent
+                )
+            }
+
+            Box(
+                modifier = Modifier.size(96.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(96.dp)) {
+                    val startDeg = 135f
+                    val sweepDeg = 270f
+                    val strokeW = 7.dp.toPx()
+                    val pad = strokeW / 2f + 4.dp.toPx()
+                    val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
+                    val topLeft = Offset(pad, pad)
+
+                    // Background track
+                    drawArc(
+                        color = palette.inkPrimary.copy(alpha = 0.14f),
+                        startAngle = startDeg,
+                        sweepAngle = sweepDeg,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                    )
+
+                    // Active fill arc
+                    val fillColor = when {
+                        levelPct >= targetLimitPct && isCharging -> palette.danger
+                        isCharging -> palette.accent
+                        else -> palette.inkPrimary
+                    }
+                    drawArc(
+                        color = fillColor,
+                        startAngle = startDeg,
+                        sweepAngle = sweepDeg * animatedLevel,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                    )
+
+                    // Target limit tick marker
+                    val limitFrac = (targetLimitPct / 100f).coerceIn(0f, 1f)
+                    val limitRad = Math.toRadians((startDeg + sweepDeg * limitFrac).toDouble())
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val rInner = size.width / 2f - pad - 5.dp.toPx()
+                    val rOuter = size.width / 2f - pad + 5.dp.toPx()
+                    drawLine(
+                        color = palette.inkPrimary,
+                        start = Offset(
+                            center.x + (rInner * cos(limitRad)).toFloat(),
+                            center.y + (rInner * sin(limitRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (rOuter * cos(limitRad)).toFloat(),
+                            center.y + (rOuter * sin(limitRad)).toFloat()
+                        ),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "$levelPct%",
+                        style = InstrumentTypography.metricValue.copy(fontWeight = FontWeight.Bold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = when {
+                            isFull -> "FULL"
+                            levelPct >= targetLimitPct -> "AT LIMIT"
+                            isCharging -> "CHARGING"
+                            else -> "BATTERY"
+                        },
+                        style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                        color = if (levelPct >= targetLimitPct && isCharging) palette.danger else palette.inkSecondary
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(palette.gridLine)
+        )
+
+        // Right Instrument Tile: Thermal Probe Arc Gauge
+        val isHot = temperatureCelsius >= highTempThresholdC
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "THERMAL",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.inkSecondary
+                )
+                Text(
+                    text = "MAX ${highTempThresholdC.toInt()}°C",
+                    style = InstrumentTypography.labelCaps,
+                    color = if (isHot) palette.danger else palette.inkSecondary
+                )
+            }
+
+            Box(
+                modifier = Modifier.size(96.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(96.dp)) {
+                    val startDeg = 135f
+                    val sweepDeg = 270f
+                    val strokeW = 7.dp.toPx()
+                    val pad = strokeW / 2f + 4.dp.toPx()
+                    val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
+                    val topLeft = Offset(pad, pad)
+
+                    // Base track
+                    drawArc(
+                        color = palette.inkPrimary.copy(alpha = 0.14f),
+                        startAngle = startDeg,
+                        sweepAngle = sweepDeg,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                    )
+
+                    // Danger zone band above highTempThresholdC
+                    val threshFrac = ((highTempThresholdC - 15.0) / 40.0).toFloat().coerceIn(0f, 1f)
+                    drawArc(
+                        color = palette.danger.copy(alpha = 0.30f),
+                        startAngle = startDeg + sweepDeg * threshFrac,
+                        sweepAngle = sweepDeg * (1f - threshFrac),
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                    )
+
+                    // Active temperature arc
+                    drawArc(
+                        color = if (isHot) palette.danger else palette.inkPrimary,
+                        startAngle = startDeg,
+                        sweepAngle = sweepDeg * animatedTemp,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                    )
+
+                    // Threshold tick mark
+                    val tRad = Math.toRadians((startDeg + sweepDeg * threshFrac).toDouble())
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val rInner = size.width / 2f - pad - 5.dp.toPx()
+                    val rOuter = size.width / 2f - pad + 5.dp.toPx()
+                    drawLine(
+                        color = palette.danger,
+                        start = Offset(
+                            center.x + (rInner * cos(tRad)).toFloat(),
+                            center.y + (rInner * sin(tRad)).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (rOuter * cos(tRad)).toFloat(),
+                            center.y + (rOuter * sin(tRad)).toFloat()
+                        ),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = String.format(java.util.Locale.UK, "%.1f°", temperatureCelsius),
+                        style = InstrumentTypography.metricValue.copy(fontWeight = FontWeight.Bold),
+                        color = if (isHot) palette.danger else palette.inkPrimary
+                    )
+                    Text(
+                        text = if (isHot) "OVER LIMIT" else "NOMINAL",
+                        style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                        color = if (isHot) palette.danger else palette.inkSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ModernPowerFlowAndSpecsDeck(
+    chargerType: ChargerType,
+    isPlugged: Boolean,
+    isCharging: Boolean,
+    healthStatus: BatteryHealthStatus,
+    cycleCount: Int?,
+    levelPct: Int,
+    targetPct: Int,
+    estimatedMinutesToTarget: Int?,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalInstrumentPalette.current
+    val reducedMotion = LocalReducedMotion.current
+
+    val flowPhase = if (isCharging && !reducedMotion) {
+        val infinite = rememberInfiniteTransition(label = "powerFlowPhase")
+        val phase by infinite.animateFloat(
+            initialValue = 28f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "dashPhase"
+        )
+        phase
+    } else {
+        0f
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(palette.surfaceSubtle)
+            .draftingPaperGrid(palette.paperGridMinor)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Power Path Schematic Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.gridLine)
+                .background(palette.background)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column {
+                Text(
+                    text = "SOURCE",
+                    style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                    color = palette.inkSecondary
+                )
+                Text(
+                    text = chargerType.label.uppercase(),
+                    style = InstrumentTypography.labelCaps,
+                    color = if (isPlugged) palette.accent else palette.inkPrimary
+                )
+            }
+
+            // Animated dashed power flow wire
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(16.dp)
+            ) {
+                val y = size.height / 2f
+                drawLine(
+                    color = if (isCharging) palette.accent else palette.gridLine,
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        intervals = floatArrayOf(14f, 10f),
+                        phase = flowPhase
+                    )
+                )
+                // Arrow head on right if charging
+                if (isCharging) {
+                    val ax = size.width - 2.dp.toPx()
+                    drawLine(
+                        color = palette.accent,
+                        start = Offset(ax - 6.dp.toPx(), y - 4.dp.toPx()),
+                        end = Offset(ax, y),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                    drawLine(
+                        color = palette.accent,
+                        start = Offset(ax - 6.dp.toPx(), y + 4.dp.toPx()),
+                        end = Offset(ax, y),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "ETA TO $targetPct%",
+                    style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                    color = palette.inkSecondary
+                )
+                val etaStr = when {
+                    isCharging && levelPct >= targetPct -> "LIMIT HIT"
+                    estimatedMinutesToTarget != null -> "~$estimatedMinutesToTarget MIN"
+                    isPlugged -> "CALCULATING"
+                    else -> "ON BATTERY"
+                }
+                Text(
+                    text = etaStr,
+                    style = InstrumentTypography.labelCaps,
+                    color = if (isCharging) palette.accent else palette.inkPrimary
+                )
+            }
+        }
+
+        // Crisp 3-column instrument spec badges
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.gridLine)
+                .background(palette.background)
+                .height(IntrinsicSize.Min)
+        ) {
+            SpecBadgeCell(
+                label = "HEALTH",
+                value = healthStatus.label.uppercase(),
+                valueColor = if (healthStatus == BatteryHealthStatus.GOOD) palette.inkPrimary else palette.danger,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(palette.gridLine)
+            )
+            SpecBadgeCell(
+                label = "CYCLES",
+                value = cycleCount?.toString() ?: "N/A",
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(palette.gridLine)
+            )
+            SpecBadgeCell(
+                label = "TARGET",
+                value = "$targetPct%",
+                valueColor = palette.accent,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpecBadgeCell(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalInstrumentPalette.current
+    Column(
+        modifier = modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
+            color = palette.inkSecondary
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = InstrumentTypography.metricSubValue.copy(fontWeight = FontWeight.Bold),
+            color = valueColor
+        )
+    }
+}
+
+@Composable
 fun RuledLinearInkGauge(
     fraction: Float,
     markerFraction: Float?,
@@ -444,7 +878,6 @@ fun RuledLinearInkGauge(
                 size = Size(fillW, size.height)
             )
         }
-        // Quarter ticks
         listOf(0.25f, 0.5f, 0.75f).forEach { q ->
             val x = size.width * q
             drawLine(
@@ -454,7 +887,6 @@ fun RuledLinearInkGauge(
                 strokeWidth = 0.8.dp.toPx()
             )
         }
-        // Alarm threshold tick
         if (markerFraction != null) {
             val mx = size.width * markerFraction.coerceIn(0f, 1f)
             drawLine(

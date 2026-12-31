@@ -14,6 +14,7 @@ import com.nitinindore99.chargepulse.domain.AppThemeMode
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
 import com.nitinindore99.chargepulse.domain.CurrentPolarityMode
 import com.nitinindore99.chargepulse.domain.CurrentUnitMode
+import com.nitinindore99.chargepulse.domain.StatusBarMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -38,9 +39,13 @@ class SettingsRepository(private val context: Context) {
         val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val STATUS_BAR_ENABLED = booleanPreferencesKey("status_bar_enabled")
+        val STATUS_BAR_MODE = stringPreferencesKey("status_bar_mode")
     }
 
     val settingsFlow: Flow<CalibrationSettings> = context.chargePulseDataStore.data.map { prefs ->
+        val mode = prefs[Keys.STATUS_BAR_MODE]?.let { name ->
+            StatusBarMode.entries.firstOrNull { it.name == name }
+        } ?: StatusBarMode.CHARGING_ONLY
         CalibrationSettings(
             dualCellMultiplier = prefs[Keys.DUAL_CELL] ?: false,
             calibrationFactor = prefs[Keys.CALIBRATION_FACTOR] ?: 1.0,
@@ -61,7 +66,8 @@ class SettingsRepository(private val context: Context) {
             themeMode = prefs[Keys.THEME_MODE]?.let { name ->
                 AppThemeMode.entries.firstOrNull { it.name == name }
             } ?: AppThemeMode.LIGHT,
-            statusBarEnabled = prefs[Keys.STATUS_BAR_ENABLED] ?: false
+            statusBarEnabled = mode != StatusBarMode.OFF,
+            statusBarMode = mode
         )
     }
 
@@ -129,6 +135,16 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setStatusBarEnabled(enabled: Boolean) {
-        context.chargePulseDataStore.edit { it[Keys.STATUS_BAR_ENABLED] = enabled }
+        context.chargePulseDataStore.edit {
+            it[Keys.STATUS_BAR_ENABLED] = enabled
+            it[Keys.STATUS_BAR_MODE] = if (enabled) StatusBarMode.ALWAYS.name else StatusBarMode.OFF.name
+        }
+    }
+
+    suspend fun setStatusBarMode(mode: StatusBarMode) {
+        context.chargePulseDataStore.edit {
+            it[Keys.STATUS_BAR_MODE] = mode.name
+            it[Keys.STATUS_BAR_ENABLED] = mode != StatusBarMode.OFF
+        }
     }
 }

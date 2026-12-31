@@ -70,14 +70,30 @@ class ChargeMonitorService : Service() {
         }
 
         serviceScope.launch {
-            app.batteryMonitorRepository.metrics.collectLatest { metrics ->
-                updateRunningSessionAverage(metrics)
-                notificationManager.notify(NOTIFICATION_ID, buildNotification(metrics))
-                com.nitinindore99.chargepulse.widget.ChargePulseWidgetProvider.updateAllWidgets(
-                    this@ChargeMonitorService,
-                    metrics
-                )
-            }
+            kotlinx.coroutines.flow.combine(
+                app.batteryMonitorRepository.metrics,
+                app.settingsRepository.settingsFlow
+            ) { metrics, settings -> metrics to settings }
+                .collectLatest { (metrics, settings) ->
+                    if (settings.statusBarMode == com.nitinindore99.chargepulse.domain.StatusBarMode.OFF) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                        return@collectLatest
+                    }
+                    if (settings.statusBarMode == com.nitinindore99.chargepulse.domain.StatusBarMode.CHARGING_ONLY &&
+                        !metrics.isPlugged
+                    ) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                        return@collectLatest
+                    }
+                    updateRunningSessionAverage(metrics)
+                    notificationManager.notify(NOTIFICATION_ID, buildNotification(metrics))
+                    com.nitinindore99.chargepulse.widget.ChargePulseWidgetProvider.updateAllWidgets(
+                        this@ChargeMonitorService,
+                        metrics
+                    )
+                }
         }
 
         return START_STICKY

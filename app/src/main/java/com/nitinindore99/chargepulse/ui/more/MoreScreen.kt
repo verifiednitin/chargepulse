@@ -56,7 +56,7 @@ import java.util.Locale
 fun MoreScreen(
     settings: CalibrationSettings,
     portabilityManager: DataPortabilityManager,
-    onSetStatusBarEnabled: (Boolean) -> Unit,
+    onSetStatusBarMode: (com.nitinindore99.chargepulse.domain.StatusBarMode) -> Unit,
     onSetChargeLimitPct: (Int) -> Unit,
     onSetChargeLimitAlarmEnabled: (Boolean) -> Unit,
     onSetHighTempThresholdC: (Double) -> Unit,
@@ -74,6 +74,9 @@ fun MoreScreen(
     var diagnostics by remember { mutableStateOf(ServiceDiagnostics.inspect(context)) }
     var serviceNotice by remember { mutableStateOf<String?>(null) }
     var dataStatusMessage by remember { mutableStateOf<String?>(null) }
+    var pendingStatusBarMode by remember {
+        mutableStateOf(com.nitinindore99.chargepulse.domain.StatusBarMode.CHARGING_ONLY)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -90,11 +93,13 @@ fun MoreScreen(
     ) { granted ->
         diagnostics = ServiceDiagnostics.inspect(context)
         if (granted) {
-            val started = ChargeMonitorService.start(context)
-            onSetStatusBarEnabled(started)
-            serviceNotice = if (started) null else "Could not start foreground service on this device."
+            onSetStatusBarMode(pendingStatusBarMode)
+            if (pendingStatusBarMode == com.nitinindore99.chargepulse.domain.StatusBarMode.ALWAYS) {
+                ChargeMonitorService.start(context)
+            }
+            serviceNotice = null
         } else {
-            onSetStatusBarEnabled(false)
+            onSetStatusBarMode(com.nitinindore99.chargepulse.domain.StatusBarMode.OFF)
             serviceNotice = "Notification permission denied. Status bar wattage requires notification access."
         }
     }
@@ -320,7 +325,7 @@ fun MoreScreen(
         // Section 2: Status Bar & Service
         InstrumentSectionHeader(
             title = "STATUS BAR & FOREGROUND SERVICE",
-            rightTag = if (settings.statusBarEnabled) "ACTIVE" else "OFF"
+            rightTag = settings.statusBarMode.label.uppercase()
         )
         GridHairline()
 
@@ -330,51 +335,51 @@ fun MoreScreen(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text(
+                text = "Live status bar wattage",
+                style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.inkPrimary
+            )
+            Text(
+                text = "Draws live Watts as the status bar small icon (next to network/battery icons) via an Android 14+ specialUse foreground service.",
+                style = InstrumentTypography.bodyText,
+                color = palette.inkSecondary
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Live status bar wattage",
-                        style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "Draws estimated Watts as the small status bar icon using an Android 14+ specialUse foreground service.",
-                        style = InstrumentTypography.bodyText,
-                        color = palette.inkSecondary
+                com.nitinindore99.chargepulse.domain.StatusBarMode.entries.forEach { mode ->
+                    InstrumentToggleChip(
+                        label = mode.label,
+                        selected = settings.statusBarMode == mode,
+                        onClick = {
+                            if (mode == com.nitinindore99.chargepulse.domain.StatusBarMode.OFF) {
+                                ChargeMonitorService.stop(context)
+                                onSetStatusBarMode(mode)
+                                serviceNotice = null
+                            } else {
+                                diagnostics = ServiceDiagnostics.inspect(context)
+                                if (diagnostics.needsNotificationPermissionPrompt &&
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                ) {
+                                    pendingStatusBarMode = mode
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else if (!diagnostics.notificationsEnabledSystemWide) {
+                                    serviceNotice = "Notifications are blocked in system settings."
+                                    ServiceDiagnostics.openNotificationSettings(context)
+                                } else {
+                                    onSetStatusBarMode(mode)
+                                    if (mode == com.nitinindore99.chargepulse.domain.StatusBarMode.ALWAYS) {
+                                        ChargeMonitorService.start(context)
+                                    }
+                                    serviceNotice = null
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Switch(
-                    checked = settings.statusBarEnabled,
-                    onCheckedChange = { wantEnable ->
-                        if (wantEnable) {
-                            diagnostics = ServiceDiagnostics.inspect(context)
-                            if (diagnostics.needsNotificationPermissionPrompt &&
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                            ) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else if (!diagnostics.notificationsEnabledSystemWide) {
-                                serviceNotice = "Notifications are blocked in system settings."
-                                ServiceDiagnostics.openNotificationSettings(context)
-                            } else {
-                                val started = ChargeMonitorService.start(context)
-                                onSetStatusBarEnabled(started)
-                                serviceNotice = if (started) null else "Unable to start foreground service."
-                            }
-                        } else {
-                            ChargeMonitorService.stop(context)
-                            onSetStatusBarEnabled(false)
-                            serviceNotice = null
-                        }
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = palette.onAccent,
-                        checkedTrackColor = palette.accent
-                    )
-                )
             }
 
             if (serviceNotice != null) {
