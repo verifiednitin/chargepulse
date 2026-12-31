@@ -4,54 +4,53 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer drafted ink instrument bezel -->
-    <path
-        android:fillColor="#EFE9D8"
-        android:pathData="M54,20 A34,34 0 1,1 53.99,20 Z"
-        android:strokeWidth="2.8"
-        android:strokeColor="#18202C" />
 
-    <!-- Inner technical scale arc (240 deg sweep from lower-left to lower-right) -->
-    <path
-        android:pathData="M31.5,67 A26,26 0 1,1 76.5,67"
-        android:strokeWidth="2.4"
-        android:strokeColor="#18202C"
-        android:strokeLineCap="round" />
-
-    <!-- Vermilion highlight arc for 80% target zone -->
-    <path
-        android:pathData="M71,36 A26,26 0 0,1 76.5,67"
-        android:strokeWidth="3.2"
-        android:strokeColor="#C84B14"
-        android:strokeLineCap="round" />
-
-    <!-- Precision radial tick marks -->
-    <path
-        android:pathData="M33,65 L37,62 M28,54 L33,54 M33,40 L37,43 M54,28 L54,33 M75,40 L71,43 M80,54 L75,54 M75,65 L71,62"
-        android:strokeWidth="2.0"
-        android:strokeColor="#18202C"
-        android:strokeLineCap="round" />
-
-    <!-- Analog meter needle pointing to ~27W active zone -->
-    <path
-        android:pathData="M54,56 L72,41"
-        android:strokeWidth="3.4"
-        android:strokeColor="#C84B14"
-        android:strokeLineCap="round" />
-
-    <!-- Central jewel pivot -->
+    <!-- Bold ink outer bezel ring (well inside 66dp adaptive safe circle) -->
     <path
         android:fillColor="#18202C"
-        android:pathData="M54,51 A5,5 0 1,1 53.99,51 Z" />
-    <path
-        android:fillColor="#F7F3E8"
-        android:pathData="M54,54 A2,2 0 1,1 53.99,54 Z" />
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
 
-    <!-- Engraved pulse mark below pivot -->
+    <!-- Crisp recessed cream meter dial face -->
     <path
-        android:pathData="M41,72 L47,72 L50,66 L54,77 L58,69 L61,72 L67,72"
-        android:strokeWidth="2.2"
+        android:fillColor="#FAF6EC"
+        android:pathData="M54,27.5 A26.5,26.5 0 1,1 53.99,27.5 Z" />
+
+    <!-- Upper scale track arc -->
+    <path
+        android:pathData="M34.5,65 A22.5,22.5 0 1,1 73.5,65"
+        android:strokeWidth="3.5"
+        android:strokeColor="#D5CCB6"
+        android:strokeLineCap="round" />
+
+    <!-- Active vermilion-copper power arc (from left start up to needle) -->
+    <path
+        android:pathData="M34.5,65 A22.5,22.5 0 0,1 72,41"
+        android:strokeWidth="4.2"
+        android:strokeColor="#C84B14"
+        android:strokeLineCap="round" />
+
+    <!-- Five strong, readable major tick notches -->
+    <path
+        android:pathData="M35.5,64 L39.5,61 M31.5,50 L36.5,50.5 M54,31.5 L54,36.5 M76.5,50 L71.5,50.5 M72.5,64 L68.5,61"
+        android:strokeWidth="2.6"
         android:strokeColor="#18202C"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:strokeLineCap="round" />
+
+    <!-- Tapered vermilion needle -->
+    <path
+        android:fillColor="#C84B14"
+        android:pathData="M52.2,52.5 L72.8,39.5 L55.6,55.8 Z" />
+
+    <!-- Bold central jewel hub -->
+    <path
+        android:fillColor="#18202C"
+        android:pathData="M54,48.5 A5.5,5.5 0 1,1 53.99,48.5 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M54,51.8 A2.2,2.2 0 1,1 53.99,51.8 Z" />
+
+    <!-- Crisp charging bolt emblem at bottom window -->
+    <path
+        android:fillColor="#18202C"
+        android:pathData="M55.5,63 L48.5,71.5 L53.5,71.5 L52,78 L59.5,69.5 L54.5,69.5 Z" />
 </vector>

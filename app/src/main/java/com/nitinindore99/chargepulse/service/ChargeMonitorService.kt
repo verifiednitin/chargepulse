@@ -119,15 +119,17 @@ class ChargeMonitorService : Service() {
     }
 
     private fun ensureChannel() {
+        notificationManager.deleteNotificationChannel("chargepulse_live_meter")
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Live Power Monitor",
-            NotificationManager.IMPORTANCE_LOW
+            "Live Status Bar Wattage",
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Shows live estimated battery wattage in the status bar."
+            description = "Displays live charging wattage as a small icon in the top status bar."
             setShowBadge(false)
             enableLights(false)
             enableVibration(false)
+            setSound(null, null)
         }
         notificationManager.createNotificationChannel(channel)
     }
@@ -184,6 +186,7 @@ class ChargeMonitorService : Service() {
             .setContentText(compactSummary)
             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setContentIntent(contentPendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -201,7 +204,7 @@ class ChargeMonitorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        const val CHANNEL_ID = "chargepulse_live_meter"
+        const val CHANNEL_ID = "chargepulse_live_watt_v2"
         const val NOTIFICATION_ID = 1001
         const val ACTION_STOP = "com.nitinindore99.chargepulse.action.STOP_MONITOR"
         const val ACTION_SILENCE_ALARM = "com.nitinindore99.chargepulse.action.SILENCE_ALARM"

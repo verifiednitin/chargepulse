@@ -52,29 +52,30 @@ object StatusBarWattIconRenderer {
         canvas.drawColor(Color.TRANSPARENT)
 
         val spec = formatIconText(watts, isCharging)
+        val maxWidth = sizePx * 0.92f
 
         val topPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            textSize = when {
-                spec.topLine.length >= 4 -> sizePx * 0.44f
-                spec.topLine.length == 3 -> sizePx * 0.50f
-                else -> sizePx * 0.62f
-            }
+            textSize = sizePx * 0.64f
+        }
+        val measuredTop = topPaint.measureText(spec.topLine)
+        if (measuredTop > maxWidth && measuredTop > 0f) {
+            topPaint.textScaleX = (maxWidth / measuredTop).coerceIn(0.60f, 1.0f)
         }
 
         val bottomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            textSize = sizePx * 0.28f
+            textSize = sizePx * 0.30f
         }
 
         val cx = sizePx / 2f
         if (spec.bottomLine != null) {
             val topY = sizePx * 0.58f
-            val bottomY = sizePx * 0.94f
+            val bottomY = sizePx * 0.95f
             canvas.drawText(spec.topLine, cx, topY, topPaint)
             canvas.drawText(spec.bottomLine, cx, bottomY, bottomPaint)
         } else {

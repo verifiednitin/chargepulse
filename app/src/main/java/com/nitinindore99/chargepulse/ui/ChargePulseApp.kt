@@ -48,7 +48,7 @@ enum class AppTab(val label: String) {
     SESSIONS("SESSIONS"),
     APPS("APPS"),
     CHARGERS("CHARGERS"),
-    MORE("MORE")
+    SETTINGS("SETTINGS")
 }
 
 @Composable
@@ -89,14 +89,7 @@ fun ChargePulseApp(
                         settings = settings,
                         alerts = alerts,
                         activeProfile = activeProfile,
-                        onSilenceAlarm = { alarmController.silenceCurrentPlugSession() },
-                        onSetDualCell = { scope.launch { settingsRepository.setDualCell(it) } },
-                        onSetCalibrationFactor = {
-                            scope.launch { settingsRepository.setCalibrationFactor(it) }
-                        },
-                        onSetUnitMode = { scope.launch { settingsRepository.setUnitMode(it) } },
-                        onSetPolarityMode = { scope.launch { settingsRepository.setPolarityMode(it) } },
-                        onSetThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } }
+                        onSilenceAlarm = { alarmController.silenceCurrentPlugSession() }
                     )
                     AppTab.SESSIONS -> SessionsScreen(dao = dao)
                     AppTab.APPS -> TopAppsScreen(
@@ -111,7 +104,7 @@ fun ChargePulseApp(
                             scope.launch { settingsRepository.setActiveProfileId(it) }
                         }
                     )
-                    AppTab.MORE -> MoreScreen(
+                    AppTab.SETTINGS -> MoreScreen(
                         settings = settings,
                         portabilityManager = portabilityManager,
                         onSetStatusBarMode = {
@@ -137,7 +130,14 @@ fun ChargePulseApp(
                         },
                         onSetDesignCapacityMah = {
                             scope.launch { settingsRepository.setDesignCapacityMah(it) }
-                        }
+                        },
+                        onSetDualCell = { scope.launch { settingsRepository.setDualCell(it) } },
+                        onSetCalibrationFactor = {
+                            scope.launch { settingsRepository.setCalibrationFactor(it) }
+                        },
+                        onSetUnitMode = { scope.launch { settingsRepository.setUnitMode(it) } },
+                        onSetPolarityMode = { scope.launch { settingsRepository.setPolarityMode(it) } },
+                        onSetThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } }
                     )
                 }
             }
