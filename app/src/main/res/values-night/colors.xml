@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#121417</color>
-    <color name="widget_border">#333942</color>
-    <color name="widget_ink">#F0ECE1</color>
-    <color name="widget_muted">#9BA3AE</color>
-    <color name="widget_accent">#E8713A</color>
+    <color name="widget_bg">#1D211F</color>
+    <color name="widget_border">#323935</color>
+    <color name="widget_ink">#F5F3ED</color>
+    <color name="widget_muted">#B3BCB6</color>
+    <color name="widget_accent">#22C55E</color>
 </resources>

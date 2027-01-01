@@ -5,52 +5,52 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Bold ink outer bezel ring (well inside 66dp adaptive safe circle) -->
+    <!-- Deep charcoal outer bezel ring (inside 66dp safe circle) -->
     <path
-        android:fillColor="#18202C"
+        android:fillColor="#141816"
         android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
 
-    <!-- Crisp recessed cream meter dial face -->
+    <!-- Clean warm cream dial face -->
     <path
-        android:fillColor="#FAF6EC"
+        android:fillColor="#FFFFFF"
         android:pathData="M54,27.5 A26.5,26.5 0 1,1 53.99,27.5 Z" />
 
-    <!-- Upper scale track arc -->
+    <!-- Subtle track arc -->
     <path
         android:pathData="M34.5,65 A22.5,22.5 0 1,1 73.5,65"
         android:strokeWidth="3.5"
-        android:strokeColor="#D5CCB6"
+        android:strokeColor="#E0D7C5"
         android:strokeLineCap="round" />
 
-    <!-- Active vermilion-copper power arc (from left start up to needle) -->
+    <!-- Active emerald green power arc -->
     <path
         android:pathData="M34.5,65 A22.5,22.5 0 0,1 72,41"
         android:strokeWidth="4.2"
-        android:strokeColor="#C84B14"
+        android:strokeColor="#15803D"
         android:strokeLineCap="round" />
 
-    <!-- Five strong, readable major tick notches -->
+    <!-- Five crisp major tick notches -->
     <path
         android:pathData="M35.5,64 L39.5,61 M31.5,50 L36.5,50.5 M54,31.5 L54,36.5 M76.5,50 L71.5,50.5 M72.5,64 L68.5,61"
         android:strokeWidth="2.6"
-        android:strokeColor="#18202C"
+        android:strokeColor="#141816"
         android:strokeLineCap="round" />
 
-    <!-- Tapered vermilion needle -->
+    <!-- Tapered green needle -->
     <path
-        android:fillColor="#C84B14"
+        android:fillColor="#15803D"
         android:pathData="M52.2,52.5 L72.8,39.5 L55.6,55.8 Z" />
 
-    <!-- Bold central jewel hub -->
+    <!-- Central pivot hub -->
     <path
-        android:fillColor="#18202C"
+        android:fillColor="#141816"
         android:pathData="M54,48.5 A5.5,5.5 0 1,1 53.99,48.5 Z" />
     <path
-        android:fillColor="#FAF6EC"
+        android:fillColor="#FFFFFF"
         android:pathData="M54,51.8 A2.2,2.2 0 1,1 53.99,51.8 Z" />
 
-    <!-- Crisp charging bolt emblem at bottom window -->
+    <!-- Crisp charging bolt emblem -->
     <path
-        android:fillColor="#18202C"
+        android:fillColor="#15803D"
         android:pathData="M55.5,63 L48.5,71.5 L53.5,71.5 L52,78 L59.5,69.5 L54.5,69.5 Z" />
 </vector>

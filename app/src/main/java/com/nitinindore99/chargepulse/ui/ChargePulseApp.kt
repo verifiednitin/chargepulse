@@ -1,5 +1,8 @@
 package com.nitinindore99.chargepulse.ui
 
+import com.nitinindore99.chargepulse.ui.theme.AppShapes
+import com.nitinindore99.chargepulse.ui.theme.liquidGlass
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -74,14 +77,14 @@ fun ChargePulseApp(
 
     ChargePulseTheme(themeMode = settings.themeMode) {
         val palette = LocalInstrumentPalette.current
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(palette.background)
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 when (activeTab) {
                     AppTab.METER -> LiveMeterScreen(
                         metrics = metrics,
@@ -89,6 +92,10 @@ fun ChargePulseApp(
                         settings = settings,
                         alerts = alerts,
                         activeProfile = activeProfile,
+                        onSetChargeLimitPct = {
+                            scope.launch { settingsRepository.setChargeLimitPct(it) }
+                        },
+                        onRefreshNow = { batteryRepository.refreshOnce(recordHistory = true) },
                         onSilenceAlarm = { alarmController.silenceCurrentPlugSession() }
                     )
                     AppTab.SESSIONS -> SessionsScreen(dao = dao)
@@ -142,28 +149,36 @@ fun ChargePulseApp(
                 }
             }
 
-            GridHairline()
+            // Floating Liquid Glass Navigation Bar
             Row(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
                     .fillMaxWidth()
-                    .background(palette.surface)
+                    .liquidGlass(palette = palette, shape = AppShapes.pill)
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 AppTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .background(if (selected) palette.accent else palette.surface)
+                            .padding(horizontal = 2.dp)
+                            .background(
+                                color = if (selected) palette.accent else palette.surface.copy(alpha = 0f),
+                                shape = AppShapes.pill
+                            )
                             .clickable { activeTab = tab }
-                            .padding(vertical = 14.dp),
+                            .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = tab.label,
                             style = InstrumentTypography.labelCaps.copy(
                                 fontSize = 9.5.sp,
-                                letterSpacing = 0.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                letterSpacing = 0.4.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
                             ),
                             color = if (selected) palette.onAccent else palette.inkPrimary,
                             maxLines = 1,

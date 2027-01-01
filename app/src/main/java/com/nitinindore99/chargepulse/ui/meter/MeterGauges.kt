@@ -16,10 +16,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -45,10 +44,11 @@ import androidx.compose.ui.unit.sp
 import com.nitinindore99.chargepulse.domain.BatteryHealthStatus
 import com.nitinindore99.chargepulse.domain.BatteryMath
 import com.nitinindore99.chargepulse.domain.ChargerType
+import com.nitinindore99.chargepulse.ui.components.MinimalCard
+import com.nitinindore99.chargepulse.ui.theme.AppShapes
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
 import com.nitinindore99.chargepulse.ui.theme.LocalReducedMotion
-import com.nitinindore99.chargepulse.ui.theme.draftingPaperGrid
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -115,28 +115,23 @@ fun AnalogWattMeterDial(
         1f
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.background)
-            .draftingPaperGrid(palette.paperGridMinor)
-            .padding(horizontal = 14.dp, vertical = 14.dp)
-    ) {
+    MinimalCard(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(9.dp)
+                    .clip(AppShapes.pill)
                     .background(
                         if (isCharging) palette.accent.copy(alpha = pulseAlpha)
                         else palette.inkSecondary
                     )
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (isCharging) "CHARGING POWER · 1 HZ ESTIMATE" else "NET BATTERY POWER · 1 HZ ESTIMATE",
+                text = if (isCharging) "CHARGING POWER · ESTIMATE" else "NET BATTERY POWER · ESTIMATE",
                 style = InstrumentTypography.labelCaps,
                 color = palette.inkSecondary,
                 modifier = Modifier.weight(1f)
@@ -144,8 +139,9 @@ fun AnalogWattMeterDial(
             if (dualCellApplied) {
                 Box(
                     modifier = Modifier
-                        .border(1.dp, palette.accent)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(AppShapes.pill)
+                        .background(palette.accentSoft)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = "DUAL-CELL x2",
@@ -161,15 +157,15 @@ fun AnalogWattMeterDial(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(224.dp),
+                .height(222.dp),
             contentAlignment = Alignment.Center
         ) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(224.dp)
+                    .height(222.dp)
             ) {
-                val center = Offset(size.width / 2f, size.height * 0.60f)
+                val center = Offset(size.width / 2f, size.height * 0.59f)
                 val radius = minOf(size.width * 0.43f, size.height * 0.52f)
                 val startDeg = 150f
                 val sweepDeg = 240f
@@ -179,19 +175,9 @@ fun AnalogWattMeterDial(
                     startAngle = startDeg,
                     sweepAngle = sweepDeg,
                     useCenter = false,
-                    topLeft = Offset(center.x - radius - 8.dp.toPx(), center.y - radius - 8.dp.toPx()),
-                    size = Size((radius + 8.dp.toPx()) * 2, (radius + 8.dp.toPx()) * 2),
-                    style = Stroke(width = 1.dp.toPx())
-                )
-
-                drawArc(
-                    color = palette.inkPrimary.copy(alpha = 0.20f),
-                    startAngle = startDeg,
-                    sweepAngle = sweepDeg,
-                    useCenter = false,
                     topLeft = Offset(center.x - radius, center.y - radius),
                     size = Size(radius * 2, radius * 2),
-                    style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Butt)
+                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
                 )
 
                 drawArc(
@@ -201,7 +187,7 @@ fun AnalogWattMeterDial(
                     useCenter = false,
                     topLeft = Offset(center.x - radius, center.y - radius),
                     size = Size(radius * 2, radius * 2),
-                    style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Butt)
+                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
                 )
 
                 val totalSteps = 30
@@ -209,8 +195,8 @@ fun AnalogWattMeterDial(
                     val frac = i / totalSteps.toFloat()
                     val angleRad = Math.toRadians((startDeg + sweepDeg * frac).toDouble())
                     val isMajor = i % 5 == 0
-                    val innerR = radius - (if (isMajor) 14.dp.toPx() else 8.dp.toPx())
-                    val outerR = radius - 2.dp.toPx()
+                    val innerR = radius - (if (isMajor) 15.dp.toPx() else 10.dp.toPx())
+                    val outerR = radius - 4.dp.toPx()
 
                     val p1 = Offset(
                         center.x + (innerR * cos(angleRad)).toFloat(),
@@ -222,10 +208,11 @@ fun AnalogWattMeterDial(
                     )
 
                     drawLine(
-                        color = if (isMajor) palette.inkPrimary else palette.inkSecondary,
+                        color = if (isMajor) palette.inkPrimary else palette.inkSecondary.copy(alpha = 0.6f),
                         start = p1,
                         end = p2,
-                        strokeWidth = if (isMajor) 1.8.dp.toPx() else 1.dp.toPx()
+                        strokeWidth = if (isMajor) 1.8.dp.toPx() else 1.dp.toPx(),
+                        cap = StrokeCap.Round
                     )
 
                     if (isMajor) {
@@ -233,11 +220,11 @@ fun AnalogWattMeterDial(
                         val measured = textMeasurer.measure(
                             text = tickWatt,
                             style = InstrumentTypography.labelCaps.copy(
-                                fontSize = 10.sp,
+                                fontSize = 10.5.sp,
                                 color = palette.inkSecondary
                             )
                         )
-                        val labelR = radius - 26.dp.toPx()
+                        val labelR = radius - 28.dp.toPx()
                         val lx = center.x + (labelR * cos(angleRad)).toFloat() - measured.size.width / 2f
                         val ly = center.y + (labelR * sin(angleRad)).toFloat() - measured.size.height / 2f
                         drawText(
@@ -249,8 +236,8 @@ fun AnalogWattMeterDial(
 
                 val needleDeg = startDeg + sweepDeg * animatedFraction
                 val needleRad = Math.toRadians(needleDeg.toDouble())
-                val tipR = radius - 10.dp.toPx()
-                val tailR = 16.dp.toPx()
+                val tipR = radius - 12.dp.toPx()
+                val tailR = 14.dp.toPx()
 
                 val tip = Offset(
                     center.x + (tipR * cos(needleRad)).toFloat(),
@@ -265,7 +252,7 @@ fun AnalogWattMeterDial(
                     color = if (isCharging) palette.accent else palette.inkPrimary,
                     start = tail,
                     end = tip,
-                    strokeWidth = 3.dp.toPx(),
+                    strokeWidth = 3.2.dp.toPx(),
                     cap = StrokeCap.Round
                 )
 
@@ -275,7 +262,7 @@ fun AnalogWattMeterDial(
                     center = center
                 )
                 drawCircle(
-                    color = palette.background,
+                    color = palette.surface,
                     radius = 2.5.dp.toPx(),
                     center = center
                 )
@@ -297,18 +284,18 @@ fun AnalogWattMeterDial(
                         text = " W",
                         style = InstrumentTypography.metricValue,
                         color = palette.inkSecondary,
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        modifier = Modifier.padding(bottom = 7.dp)
                     )
                 }
                 Text(
-                    text = "Est. ${BatteryMath.formatMilliamps(currentMa)}  |  ${BatteryMath.formatVolts(voltageVolts)}",
+                    text = "Est. ${BatteryMath.formatMilliamps(currentMa)}  ·  ${BatteryMath.formatVolts(voltageVolts)}",
                     style = InstrumentTypography.metricSubValue,
                     color = palette.inkPrimary
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = sensorNote,
@@ -335,49 +322,53 @@ fun LiveOscilloscopeTrace(
     val palette = LocalInstrumentPalette.current
     val maxVal = max(10.0, (samples.maxOfOrNull { abs(it) } ?: 10.0) * 1.15)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.surfaceSubtle)
-            .draftingPaperGrid(palette.paperGridMinor)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
+    MinimalCard(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "LIVE OSCILLOSCOPE TRACE (LAST 60s)",
+                text = "LIVE POWER TRACE (60s)",
                 style = InstrumentTypography.labelCaps,
                 color = palette.inkSecondary
             )
             val peak = samples.maxOfOrNull { abs(it) } ?: 0.0
-            Text(
-                text = "PEAK ${BatteryMath.formatWatts(peak)} W",
-                style = InstrumentTypography.labelCaps,
-                color = palette.accent
-            )
+            Box(
+                modifier = Modifier
+                    .clip(AppShapes.pill)
+                    .background(palette.accentSoft)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "PEAK ${BatteryMath.formatWatts(peak)} W",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.accent
+                )
+            }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .border(1.dp, palette.gridLine)
-                .background(palette.background)
+                .height(68.dp)
+                .clip(AppShapes.tile)
+                .background(palette.surfaceSubtle)
+                .border(1.dp, palette.gridLine, AppShapes.tile)
         ) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                    .height(68.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 val w = size.width
                 val h = size.height
 
                 drawLine(
-                    color = palette.paperGridMinor,
+                    color = palette.gridLine,
                     start = Offset(0f, h / 2f),
                     end = Offset(w, h / 2f),
                     strokeWidth = 1.dp.toPx()
@@ -400,11 +391,11 @@ fun LiveOscilloscopeTrace(
                 drawPath(
                     path = path,
                     color = if (isCharging) palette.accent else palette.inkPrimary,
-                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
                 )
                 drawCircle(
                     color = if (isCharging) palette.accent else palette.inkPrimary,
-                    radius = 3.5.dp.toPx(),
+                    radius = 4.dp.toPx(),
                     center = lastPt
                 )
             }
@@ -438,27 +429,17 @@ fun BatteryAndThermalDeck(
     )
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .background(palette.background)
-            .draftingPaperGrid(palette.paperGridMinor)
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Left Instrument Tile: Circular Segmented Battery Ring
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        MinimalCard(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "CELL LEVEL",
+                    text = "LEVEL",
                     style = InstrumentTypography.labelCaps,
                     color = palette.inkSecondary
                 )
@@ -469,30 +450,32 @@ fun BatteryAndThermalDeck(
                 )
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
             Box(
-                modifier = Modifier.size(96.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(102.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.size(96.dp)) {
+                Canvas(modifier = Modifier.size(98.dp)) {
                     val startDeg = 135f
                     val sweepDeg = 270f
-                    val strokeW = 7.dp.toPx()
-                    val pad = strokeW / 2f + 4.dp.toPx()
+                    val strokeW = 8.dp.toPx()
+                    val pad = strokeW / 2f + 3.dp.toPx()
                     val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                     val topLeft = Offset(pad, pad)
 
-                    // Background track
                     drawArc(
-                        color = palette.inkPrimary.copy(alpha = 0.14f),
+                        color = palette.surfaceSubtle,
                         startAngle = startDeg,
                         sweepAngle = sweepDeg,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
                     )
 
-                    // Active fill arc
                     val fillColor = when {
                         levelPct >= targetLimitPct && isCharging -> palette.danger
                         isCharging -> palette.accent
@@ -505,10 +488,9 @@ fun BatteryAndThermalDeck(
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
                     )
 
-                    // Target limit tick marker
                     val limitFrac = (targetLimitPct / 100f).coerceIn(0f, 1f)
                     val limitRad = Math.toRadians((startDeg + sweepDeg * limitFrac).toDouble())
                     val center = Offset(size.width / 2f, size.height / 2f)
@@ -524,14 +506,15 @@ fun BatteryAndThermalDeck(
                             center.x + (rOuter * cos(limitRad)).toFloat(),
                             center.y + (rOuter * sin(limitRad)).toFloat()
                         ),
-                        strokeWidth = 2.dp.toPx()
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round
                     )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "$levelPct%",
-                        style = InstrumentTypography.metricValue.copy(fontWeight = FontWeight.Bold),
+                        style = InstrumentTypography.metricValue,
                         color = palette.inkPrimary
                     )
                     Text(
@@ -541,29 +524,15 @@ fun BatteryAndThermalDeck(
                             isCharging -> "CHARGING"
                             else -> "BATTERY"
                         },
-                        style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                        style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
                         color = if (levelPct >= targetLimitPct && isCharging) palette.danger else palette.inkSecondary
                     )
                 }
             }
         }
 
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(palette.gridLine)
-        )
-
-        // Right Instrument Tile: Thermal Probe Arc Gauge
         val isHot = temperatureCelsius >= highTempThresholdC
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        MinimalCard(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -581,80 +550,63 @@ fun BatteryAndThermalDeck(
                 )
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
             Box(
-                modifier = Modifier.size(96.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(102.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.size(96.dp)) {
+                Canvas(modifier = Modifier.size(98.dp)) {
                     val startDeg = 135f
                     val sweepDeg = 270f
-                    val strokeW = 7.dp.toPx()
-                    val pad = strokeW / 2f + 4.dp.toPx()
+                    val strokeW = 8.dp.toPx()
+                    val pad = strokeW / 2f + 3.dp.toPx()
                     val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                     val topLeft = Offset(pad, pad)
 
-                    // Base track
                     drawArc(
-                        color = palette.inkPrimary.copy(alpha = 0.14f),
+                        color = palette.surfaceSubtle,
                         startAngle = startDeg,
                         sweepAngle = sweepDeg,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
                     )
 
-                    // Danger zone band above highTempThresholdC
                     val threshFrac = ((highTempThresholdC - 15.0) / 40.0).toFloat().coerceIn(0f, 1f)
                     drawArc(
-                        color = palette.danger.copy(alpha = 0.30f),
+                        color = palette.danger.copy(alpha = 0.25f),
                         startAngle = startDeg + sweepDeg * threshFrac,
                         sweepAngle = sweepDeg * (1f - threshFrac),
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
                     )
 
-                    // Active temperature arc
                     drawArc(
-                        color = if (isHot) palette.danger else palette.inkPrimary,
+                        color = if (isHot) palette.danger else palette.accent,
                         startAngle = startDeg,
                         sweepAngle = sweepDeg * animatedTemp,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Butt)
-                    )
-
-                    // Threshold tick mark
-                    val tRad = Math.toRadians((startDeg + sweepDeg * threshFrac).toDouble())
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val rInner = size.width / 2f - pad - 5.dp.toPx()
-                    val rOuter = size.width / 2f - pad + 5.dp.toPx()
-                    drawLine(
-                        color = palette.danger,
-                        start = Offset(
-                            center.x + (rInner * cos(tRad)).toFloat(),
-                            center.y + (rInner * sin(tRad)).toFloat()
-                        ),
-                        end = Offset(
-                            center.x + (rOuter * cos(tRad)).toFloat(),
-                            center.y + (rOuter * sin(tRad)).toFloat()
-                        ),
-                        strokeWidth = 2.dp.toPx()
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
                     )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = String.format(java.util.Locale.UK, "%.1f°", temperatureCelsius),
-                        style = InstrumentTypography.metricValue.copy(fontWeight = FontWeight.Bold),
+                        style = InstrumentTypography.metricValue,
                         color = if (isHot) palette.danger else palette.inkPrimary
                     )
                     Text(
-                        text = if (isHot) "OVER LIMIT" else "NOMINAL",
-                        style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                        text = if (isHot) "WARM" else "NOMINAL",
+                        style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
                         color = if (isHot) palette.danger else palette.inkSecondary
                     )
                 }
@@ -694,28 +646,20 @@ fun ModernPowerFlowAndSpecsDeck(
         0f
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.surfaceSubtle)
-            .draftingPaperGrid(palette.paperGridMinor)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        // Power Path Schematic Strip
+    MinimalCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, palette.gridLine)
-                .background(palette.background)
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .clip(AppShapes.tile)
+                .background(palette.surfaceSubtle)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column {
                 Text(
                     text = "SOURCE",
-                    style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                    style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
                     color = palette.inkSecondary
                 )
                 Text(
@@ -725,7 +669,6 @@ fun ModernPowerFlowAndSpecsDeck(
                 )
             }
 
-            // Animated dashed power flow wire
             Canvas(
                 modifier = Modifier
                     .weight(1f)
@@ -736,26 +679,28 @@ fun ModernPowerFlowAndSpecsDeck(
                     color = if (isCharging) palette.accent else palette.gridLine,
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
-                    strokeWidth = 2.dp.toPx(),
+                    strokeWidth = 2.2.dp.toPx(),
+                    cap = StrokeCap.Round,
                     pathEffect = PathEffect.dashPathEffect(
                         intervals = floatArrayOf(14f, 10f),
                         phase = flowPhase
                     )
                 )
-                // Arrow head on right if charging
                 if (isCharging) {
                     val ax = size.width - 2.dp.toPx()
                     drawLine(
                         color = palette.accent,
                         start = Offset(ax - 6.dp.toPx(), y - 4.dp.toPx()),
                         end = Offset(ax, y),
-                        strokeWidth = 2.dp.toPx()
+                        strokeWidth = 2.2.dp.toPx(),
+                        cap = StrokeCap.Round
                     )
                     drawLine(
                         color = palette.accent,
                         start = Offset(ax - 6.dp.toPx(), y + 4.dp.toPx()),
                         end = Offset(ax, y),
-                        strokeWidth = 2.dp.toPx()
+                        strokeWidth = 2.2.dp.toPx(),
+                        cap = StrokeCap.Round
                     )
                 }
             }
@@ -763,7 +708,7 @@ fun ModernPowerFlowAndSpecsDeck(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "ETA TO $targetPct%",
-                    style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+                    style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
                     color = palette.inkSecondary
                 )
                 val etaStr = when {
@@ -780,13 +725,11 @@ fun ModernPowerFlowAndSpecsDeck(
             }
         }
 
-        // Crisp 3-column instrument spec badges
+        Spacer(modifier = Modifier.height(10.dp))
+
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, palette.gridLine)
-                .background(palette.background)
-                .height(IntrinsicSize.Min)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SpecBadgeCell(
                 label = "HEALTH",
@@ -794,26 +737,14 @@ fun ModernPowerFlowAndSpecsDeck(
                 valueColor = if (healthStatus == BatteryHealthStatus.GOOD) palette.inkPrimary else palette.danger,
                 modifier = Modifier.weight(1f)
             )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(palette.gridLine)
-            )
             SpecBadgeCell(
                 label = "CYCLES",
                 value = cycleCount?.toString() ?: "N/A",
                 valueColor = palette.inkPrimary,
                 modifier = Modifier.weight(1f)
             )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(palette.gridLine)
-            )
             SpecBadgeCell(
-                label = "TARGET",
+                label = "LIMIT",
                 value = "$targetPct%",
                 valueColor = palette.accent,
                 modifier = Modifier.weight(1f)
@@ -831,7 +762,10 @@ private fun SpecBadgeCell(
 ) {
     val palette = LocalInstrumentPalette.current
     Column(
-        modifier = modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier = modifier
+            .clip(AppShapes.tile)
+            .background(palette.surfaceSubtle)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -839,7 +773,7 @@ private fun SpecBadgeCell(
             style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
             color = palette.inkSecondary
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = value,
             style = InstrumentTypography.metricSubValue.copy(fontWeight = FontWeight.Bold),
@@ -866,9 +800,9 @@ fun RuledLinearInkGauge(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(12.dp)
-            .border(1.dp, palette.gridLine)
-            .background(palette.background)
+            .height(10.dp)
+            .clip(AppShapes.pill)
+            .background(palette.surfaceSubtle)
     ) {
         val fillW = size.width * animated
         if (fillW > 0f) {
@@ -876,15 +810,6 @@ fun RuledLinearInkGauge(
                 color = fillColor,
                 topLeft = Offset.Zero,
                 size = Size(fillW, size.height)
-            )
-        }
-        listOf(0.25f, 0.5f, 0.75f).forEach { q ->
-            val x = size.width * q
-            drawLine(
-                color = palette.gridLine,
-                start = Offset(x, 0f),
-                end = Offset(x, size.height),
-                strokeWidth = 0.8.dp.toPx()
             )
         }
         if (markerFraction != null) {

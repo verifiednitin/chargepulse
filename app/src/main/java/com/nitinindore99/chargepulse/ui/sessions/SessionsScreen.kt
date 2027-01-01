@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,12 +20,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nitinindore99.chargepulse.data.db.ChargePulseDao
 import com.nitinindore99.chargepulse.data.db.ChargeSampleEntity
@@ -32,9 +37,10 @@ import com.nitinindore99.chargepulse.domain.BatteryMath
 import com.nitinindore99.chargepulse.domain.HistoryRange
 import com.nitinindore99.chargepulse.domain.SessionAnalytics
 import com.nitinindore99.chargepulse.domain.SpeedComparisonResult
-import com.nitinindore99.chargepulse.ui.components.GridHairline
 import com.nitinindore99.chargepulse.ui.components.InstrumentSectionHeader
 import com.nitinindore99.chargepulse.ui.components.InstrumentToggleChip
+import com.nitinindore99.chargepulse.ui.components.MinimalCard
+import com.nitinindore99.chargepulse.ui.theme.AppShapes
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
 import kotlinx.coroutines.launch
@@ -78,20 +84,21 @@ fun SessionsScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.background)
+            .background(palette.background),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.surface)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "CHARGING SESSIONS",
-                    style = InstrumentTypography.labelCaps.copy(fontWeight = FontWeight.Bold),
+                    text = "Charging Sessions",
+                    style = InstrumentTypography.metricValue.copy(fontSize = 20.sp),
                     color = palette.inkPrimary,
                     modifier = Modifier.weight(1f)
                 )
@@ -103,24 +110,17 @@ fun SessionsScreen(
                     )
                 }
             }
-            GridHairline()
         }
 
-        // Speed Comparison Card (Strict similar-range comparison)
+        // Speed Comparison Card
         item {
-            InstrumentSectionHeader(
-                title = "SPEED COMPARISON (MATCHING RANGE ONLY)",
-                rightTag = speedComparison?.rangeLabel ?: "WAITING"
-            )
-            GridHairline()
+            MinimalCard {
+                InstrumentSectionHeader(
+                    title = "Speed comparison (matching range)",
+                    rightTag = speedComparison?.rangeLabel ?: "WAITING"
+                )
+                Spacer(modifier = Modifier.height(8.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.surfaceSubtle)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
                 val cmp = speedComparison
                 if (cmp == null) {
                     Text(
@@ -135,16 +135,18 @@ fun SessionsScreen(
                     val p10 = cmp.past10MinGainPct?.let { String.format(Locale.UK, "+%.1f%%", it) } ?: "—"
 
                     Text(
-                        text = "1 min gain:   $r1 now  vs  $p1 (${cmp.pastPeriodLabel})",
+                        text = "1 min gain:  $r1 now  vs  $p1 (${cmp.pastPeriodLabel})",
                         style = InstrumentTypography.metricSubValue,
                         color = palette.inkPrimary
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "10 min gain:  $r10 now  vs  $p10 (${cmp.pastPeriodLabel})",
+                        text = "10 min gain: $r10 now  vs  $p10 (${cmp.pastPeriodLabel})",
                         style = InstrumentTypography.metricSubValue,
                         color = palette.inkPrimary
                     )
                     if (cmp.past1MinGainPct == null) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Comparisons are shown only against historical sessions in the same starting % window (${cmp.rangeLabel}).",
                             style = InstrumentTypography.bodyText,
@@ -153,34 +155,26 @@ fun SessionsScreen(
                     }
                 }
             }
-            GridHairline()
         }
 
-        // Summary Header
         item {
             val count = filteredSessions.size
             val totalWh = filteredSessions.sumOf { it.whAdded }
             InstrumentSectionHeader(
-                title = "${selectedRange.label} HISTORY ($count SESSIONS)",
+                title = "${selectedRange.label} history ($count sessions)",
                 rightTag = String.format(Locale.UK, "+%.1f Wh", totalWh)
             )
-            GridHairline()
         }
 
         if (filteredSessions.isEmpty()) {
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
+                MinimalCard(subtle = true) {
                     Text(
                         text = "No charging sessions recorded in the last ${selectedRange.days} days.",
                         style = InstrumentTypography.bodyText,
                         color = palette.inkSecondary
                     )
                 }
-                GridHairline()
             }
         } else {
             items(filteredSessions, key = { it.id }) { session ->
@@ -193,11 +187,8 @@ fun SessionsScreen(
                         expandedSessionId = if (isExpanded) null else session.id
                     }
                 )
-                GridHairline()
             }
         }
-
-        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
@@ -215,42 +206,49 @@ private fun SessionRowItem(
     val actualMin = ((endMs - session.startTimeMs) / 60_000L).coerceAtLeast(0L)
     val estStr = session.estimatedMinutesAtStart?.let { "${it}m est" } ?: "— est"
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    MinimalCard(
+        modifier = Modifier.clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${session.startPct}% -> ${session.endPct}%  |  ${session.chargerType}",
+                text = "${session.startPct}% -> ${session.endPct}%  ·  ${session.chargerType}",
                 style = InstrumentTypography.metricSubValue.copy(fontWeight = FontWeight.Bold),
                 color = if (session.isActive) palette.accent else palette.inkPrimary,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = if (session.isActive) "LIVE" else if (isExpanded) "HIDE GRAPH" else "GRAPH",
-                style = InstrumentTypography.labelCaps,
-                color = palette.accent
-            )
+            Box(
+                modifier = Modifier
+                    .clip(AppShapes.pill)
+                    .background(palette.accentSoft)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = if (session.isActive) "LIVE" else if (isExpanded) "HIDE" else "GRAPH",
+                    style = InstrumentTypography.labelCaps,
+                    color = palette.accent
+                )
+            }
         }
 
+        Spacer(modifier = Modifier.height(6.dp))
+
         Text(
-            text = "$startStr  |  ${actualMin}m actual vs $estStr",
+            text = "$startStr  ·  ${actualMin}m actual vs $estStr",
             style = InstrumentTypography.bodyText,
             color = palette.inkSecondary
         )
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Avg ${BatteryMath.formatWatts(session.avgWatts)}W  |  Peak ${BatteryMath.formatWatts(session.peakWatts)}W",
+                text = "Avg ${BatteryMath.formatWatts(session.avgWatts)}W  ·  Peak ${BatteryMath.formatWatts(session.peakWatts)}W",
                 style = InstrumentTypography.metricSubValue,
                 color = palette.inkPrimary
             )
@@ -261,10 +259,12 @@ private fun SessionRowItem(
             )
         }
 
+        Spacer(modifier = Modifier.height(4.dp))
+
         Text(
             text = String.format(
                 Locale.UK,
-                "+%.0f mAh  |  +%.2f Wh (estimated)",
+                "+%.0f mAh  ·  +%.2f Wh (estimated)",
                 session.mahAdded,
                 session.whAdded
             ),
@@ -277,15 +277,17 @@ private fun SessionRowItem(
                 .collectAsStateWithLifecycle(initialValue = emptyList())
             val profiles by dao.observeProfiles()
                 .collectAsStateWithLifecycle(initialValue = emptyList())
-            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            val scope = rememberCoroutineScope()
 
             if (profiles.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "ASSIGN CHARGER PROFILE",
                     style = InstrumentTypography.labelCaps,
                     color = palette.inkSecondary
                 )
-                androidx.compose.foundation.layout.FlowRow(
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -302,7 +304,7 @@ private fun SessionRowItem(
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             SessionChartCanvas(samples = samples)
         }
     }

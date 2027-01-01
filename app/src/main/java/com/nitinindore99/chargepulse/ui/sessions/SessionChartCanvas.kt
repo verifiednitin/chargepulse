@@ -13,16 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.nitinindore99.chargepulse.data.db.ChargeSampleEntity
 import com.nitinindore99.chargepulse.domain.BatteryMath
+import com.nitinindore99.chargepulse.ui.theme.AppShapes
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
-import com.nitinindore99.chargepulse.ui.theme.draftingPaperGrid
 import kotlin.math.max
 
 @Composable
@@ -35,10 +37,11 @@ fun SessionChartCanvas(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.background)
-            .border(1.dp, palette.gridLine)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .clip(AppShapes.tile)
+            .background(palette.surfaceSubtle)
+            .border(1.dp, palette.gridLine, AppShapes.tile)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (samples.size < 2) {
             Text(
@@ -73,39 +76,27 @@ fun SessionChartCanvas(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
-                .border(1.dp, palette.gridLine)
-                .background(palette.background)
-                .draftingPaperGrid(palette.paperGridMinor)
+                .height(142.dp)
+                .clip(AppShapes.tile)
+                .background(palette.surface)
+                .border(1.dp, palette.gridLine, AppShapes.tile)
         ) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
-                    .padding(6.dp)
+                    .height(142.dp)
+                    .padding(10.dp)
             ) {
                 val w = size.width
                 val h = size.height
 
-                // Horizontal grid lines (25%, 50%, 75%)
                 listOf(0.25f, 0.5f, 0.75f).forEach { frac ->
                     val y = h * frac
                     drawLine(
                         color = palette.gridLine,
                         start = Offset(0f, y),
                         end = Offset(w, y),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-
-                // Vertical grid lines (25%, 50%, 75%)
-                listOf(0.25f, 0.5f, 0.75f).forEach { frac ->
-                    val x = w * frac
-                    drawLine(
-                        color = palette.gridLine,
-                        start = Offset(x, 0f),
-                        end = Offset(x, h),
-                        strokeWidth = 1.dp.toPx()
+                        strokeWidth = 0.8.dp.toPx()
                     )
                 }
 
@@ -130,7 +121,7 @@ fun SessionChartCanvas(
                     path = pctPath,
                     color = palette.inkPrimary,
                     style = Stroke(
-                        width = 1.5.dp.toPx(),
+                        width = 1.6.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
                     )
                 )
@@ -138,7 +129,7 @@ fun SessionChartCanvas(
                 drawPath(
                     path = wattPath,
                     color = palette.accent,
-                    style = Stroke(width = 2.2.dp.toPx())
+                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
         }
