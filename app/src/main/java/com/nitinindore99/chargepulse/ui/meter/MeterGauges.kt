@@ -39,16 +39,22 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nitinindore99.chargepulse.data.DeviceHardwareSnapshot
 import com.nitinindore99.chargepulse.domain.BatteryHealthStatus
 import com.nitinindore99.chargepulse.domain.BatteryMath
 import com.nitinindore99.chargepulse.domain.ChargerType
+import com.nitinindore99.chargepulse.domain.DetectedUnit
+import com.nitinindore99.chargepulse.domain.HardwareInsights
+import com.nitinindore99.chargepulse.domain.NormalizedBatteryMetrics
 import com.nitinindore99.chargepulse.ui.components.MinimalCard
 import com.nitinindore99.chargepulse.ui.theme.AppShapes
 import com.nitinindore99.chargepulse.ui.theme.InstrumentTypography
 import com.nitinindore99.chargepulse.ui.theme.LocalInstrumentPalette
 import com.nitinindore99.chargepulse.ui.theme.LocalReducedMotion
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -74,7 +80,6 @@ fun AnalogWattMeterDial(
     voltageVolts: Double,
     isCharging: Boolean,
     dualCellApplied: Boolean,
-    sensorNote: String,
     activeProfileName: String?,
     modifier: Modifier = Modifier
 ) {
@@ -295,19 +300,12 @@ fun AnalogWattMeterDial(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = sensorNote,
-            style = InstrumentTypography.bodyText,
-            color = palette.inkSecondary
-        )
         if (activeProfileName != null) {
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Active profile: $activeProfileName",
                 style = InstrumentTypography.bodyText.copy(fontWeight = FontWeight.SemiBold),
-                color = palette.accent,
-                modifier = Modifier.padding(top = 2.dp)
+                color = palette.accent
             )
         }
     }
@@ -407,6 +405,7 @@ fun LiveOscilloscopeTrace(
 fun BatteryAndThermalDeck(
     levelPct: Int,
     targetLimitPct: Int,
+    remainingChargeMah: Double?,
     isFull: Boolean,
     isCharging: Boolean,
     temperatureCelsius: Double,
@@ -517,13 +516,14 @@ fun BatteryAndThermalDeck(
                         style = InstrumentTypography.metricValue,
                         color = palette.inkPrimary
                     )
+                    val ringSub = when {
+                        isFull -> "FULL"
+                        levelPct >= targetLimitPct && isCharging -> "AT LIMIT"
+                        remainingChargeMah != null -> String.format(Locale.UK, "%.0f mAh", remainingChargeMah)
+                        else -> "BATTERY"
+                    }
                     Text(
-                        text = when {
-                            isFull -> "FULL"
-                            levelPct >= targetLimitPct -> "AT LIMIT"
-                            isCharging -> "CHARGING"
-                            else -> "BATTERY"
-                        },
+                        text = ringSub,
                         style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
                         color = if (levelPct >= targetLimitPct && isCharging) palette.danger else palette.inkSecondary
                     )
@@ -544,7 +544,7 @@ fun BatteryAndThermalDeck(
                     color = palette.inkSecondary
                 )
                 Text(
-                    text = "MAX ${highTempThresholdC.toInt()}°C",
+                    text = "WARN ${highTempThresholdC.toInt()}°C",
                     style = InstrumentTypography.labelCaps,
                     color = if (isHot) palette.danger else palette.inkSecondary
                 )
@@ -600,7 +600,7 @@ fun BatteryAndThermalDeck(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = String.format(java.util.Locale.UK, "%.1f°", temperatureCelsius),
+                        text = String.format(Locale.UK, "%.1f°", temperatureCelsius),
                         style = InstrumentTypography.metricValue,
                         color = if (isHot) palette.danger else palette.inkPrimary
                     )
@@ -616,21 +616,23 @@ fun BatteryAndThermalDeck(
 }
 
 @Composable
-fun ModernPowerFlowAndSpecsDeck(
-    chargerType: ChargerType,
-    isPlugged: Boolean,
-    isCharging: Boolean,
-    healthStatus: BatteryHealthStatus,
-    cycleCount: Int?,
-    levelPct: Int,
-    targetPct: Int,
-    estimatedMinutesToTarget: Int?,
+fun ChargerAndPowerSpecsCard(
+    metrics: NormalizedBatteryMetrics,
+    designCapacityMah: Double,
+    showDualCellHint: Boolean,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalInstrumentPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val tier = HardwareInsights.classifyPowerTier(
+        chargerType = metrics.chargerType,
+        wattsEstimate = metrics.wattsEstimate,
+        isCharging = metrics.isCharging,
+        isPlugged = metrics.isPlugged,
+        isFull = metrics.isFull
+    )
 
-    val flowPhase = if (isCharging && !reducedMotion) {
+    val flowPhase = if (metrics.isCharging && !reducedMotion) {
         val infinite = rememberInfiniteTransition(label = "powerFlowPhase")
         val phase by infinite.animateFloat(
             initialValue = 28f,
@@ -648,6 +650,32 @@ fun ModernPowerFlowAndSpecsDeck(
 
     MinimalCard(modifier = modifier) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "CHARGER & POWER SPECS",
+                style = InstrumentTypography.labelCaps,
+                color = palette.inkSecondary
+            )
+            Box(
+                modifier = Modifier
+                    .clip(AppShapes.pill)
+                    .background(if (metrics.isCharging) palette.accentSoft else palette.surfaceSubtle)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = tier.title.uppercase(Locale.UK),
+                    style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
+                    color = if (metrics.isCharging) palette.accent else palette.inkPrimary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(AppShapes.tile)
@@ -663,9 +691,9 @@ fun ModernPowerFlowAndSpecsDeck(
                     color = palette.inkSecondary
                 )
                 Text(
-                    text = chargerType.label.uppercase(),
+                    text = metrics.chargerType.label.uppercase(Locale.UK),
                     style = InstrumentTypography.labelCaps,
-                    color = if (isPlugged) palette.accent else palette.inkPrimary
+                    color = if (metrics.isPlugged) palette.accent else palette.inkPrimary
                 )
             }
 
@@ -676,7 +704,7 @@ fun ModernPowerFlowAndSpecsDeck(
             ) {
                 val y = size.height / 2f
                 drawLine(
-                    color = if (isCharging) palette.accent else palette.gridLine,
+                    color = if (metrics.isCharging) palette.accent else palette.gridLine,
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
                     strokeWidth = 2.2.dp.toPx(),
@@ -686,7 +714,7 @@ fun ModernPowerFlowAndSpecsDeck(
                         phase = flowPhase
                     )
                 )
-                if (isCharging) {
+                if (metrics.isCharging) {
                     val ax = size.width - 2.dp.toPx()
                     drawLine(
                         color = palette.accent,
@@ -707,23 +735,100 @@ fun ModernPowerFlowAndSpecsDeck(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "ETA TO $targetPct%",
+                    text = "ETA TO ${metrics.targetPct}%",
                     style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
                     color = palette.inkSecondary
                 )
                 val etaStr = when {
-                    isCharging && levelPct >= targetPct -> "LIMIT HIT"
-                    estimatedMinutesToTarget != null -> "~$estimatedMinutesToTarget MIN"
-                    isPlugged -> "CALCULATING"
+                    metrics.isCharging && metrics.levelPct >= metrics.targetPct -> "LIMIT HIT"
+                    metrics.estimatedMinutesToTarget != null -> "~${metrics.estimatedMinutesToTarget} MIN"
+                    metrics.isPlugged -> "CALCULATING"
                     else -> "ON BATTERY"
                 }
                 Text(
                     text = etaStr,
                     style = InstrumentTypography.labelCaps,
-                    color = if (isCharging) palette.accent else palette.inkPrimary
+                    color = if (metrics.isCharging) palette.accent else palette.inkPrimary
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = tier.detail,
+            style = InstrumentTypography.bodyText,
+            color = palette.inkSecondary
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SpecBadgeCell(
+                label = "C-RATE",
+                value = String.format(Locale.UK, "%.2f C", metrics.cRateEstimate),
+                subValue = HardwareInsights.classifyCRate(metrics.cRateEstimate, metrics.isCharging),
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            val energyText = metrics.remainingEnergyWh?.let {
+                String.format(Locale.UK, "%.1f Wh", it)
+            } ?: "N/A"
+            val chargeText = metrics.remainingChargeMah?.let {
+                String.format(Locale.UK, "~%.0f mAh", it)
+            } ?: "Charge ctr N/A"
+            SpecBadgeCell(
+                label = "STORED ENERGY",
+                value = energyText,
+                subValue = chargeText,
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            val packText = metrics.inferredFullCapacityMah?.let {
+                String.format(Locale.UK, "~%.0f mAh", it)
+            } ?: String.format(Locale.UK, "%.0f mAh", designCapacityMah)
+            val packSub = if (metrics.inferredFullCapacityMah != null) {
+                "Est. vs ${designCapacityMah.toInt()}"
+            } else {
+                "Design spec"
+            }
+            SpecBadgeCell(
+                label = "PACK CAPACITY",
+                value = packText,
+                subValue = packSub,
+                valueColor = palette.accent,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (showDualCellHint) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Dual-cell note: Many fast-charge OEM phones split pack current in two, so live Watts may read half until calibrated (x2) in Settings.",
+                style = InstrumentTypography.bodyText,
+                color = palette.inkSecondary
+            )
+        }
+    }
+}
+
+@Composable
+fun BatteryAndDeviceHardwareCard(
+    metrics: NormalizedBatteryMetrics,
+    device: DeviceHardwareSnapshot,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalInstrumentPalette.current
+
+    MinimalCard(modifier = modifier) {
+        Text(
+            text = "BATTERY & DEVICE HARDWARE",
+            style = InstrumentTypography.labelCaps,
+            color = palette.inkSecondary
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -733,23 +838,106 @@ fun ModernPowerFlowAndSpecsDeck(
         ) {
             SpecBadgeCell(
                 label = "HEALTH",
-                value = healthStatus.label.uppercase(),
-                valueColor = if (healthStatus == BatteryHealthStatus.GOOD) palette.inkPrimary else palette.danger,
+                value = metrics.healthStatus.label,
+                valueColor = if (metrics.healthStatus == BatteryHealthStatus.GOOD) palette.accent else palette.danger,
                 modifier = Modifier.weight(1f)
             )
             SpecBadgeCell(
-                label = "CYCLES",
-                value = cycleCount?.toString() ?: "N/A",
+                label = "CHEMISTRY",
+                value = metrics.technology ?: "Li-ion",
                 valueColor = palette.inkPrimary,
                 modifier = Modifier.weight(1f)
             )
             SpecBadgeCell(
-                label = "LIMIT",
-                value = "$targetPct%",
-                valueColor = palette.accent,
+                label = "CYCLES",
+                value = metrics.cycleCount?.toString() ?: "N/A",
+                valueColor = palette.inkPrimary,
                 modifier = Modifier.weight(1f)
             )
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SpecBadgeCell(
+                label = "VOLTAGE BAND",
+                value = HardwareInsights.classifyVoltageBand(metrics.voltageVolts),
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            SpecBadgeCell(
+                label = "OS THERMAL",
+                value = HardwareInsights.thermalStatusLabel(metrics.thermalStatusCode),
+                valueColor = if (metrics.thermalStatusCode >= 2) palette.danger else palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            val sensorShort = when (metrics.detectedUnit) {
+                DetectedUnit.MICROAMPS -> if (metrics.polarityInvertedDetected) "uA (Inv)" else "uA -> mA"
+                DetectedUnit.MILLIAMPS -> if (metrics.polarityInvertedDetected) "mA (Inv)" else "mA Direct"
+                DetectedUnit.UNAVAILABLE -> "Unavailable"
+            }
+            SpecBadgeCell(
+                label = "SENSOR READ",
+                value = sensorShort,
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SpecBadgeCell(
+                label = "DEVICE MODEL",
+                value = device.brandAndModel,
+                subValue = device.deviceCode,
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            SpecBadgeCell(
+                label = "CHIPSET / SOC",
+                value = device.chipset,
+                subValue = if (metrics.isPowerSaveMode) "Battery Saver On" else "Normal Mode",
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SpecBadgeCell(
+                label = "MEMORY (RAM)",
+                value = String.format(Locale.UK, "%.1f / %.1f GB", device.availableRamGb, device.totalRamGb),
+                subValue = "Free / Total",
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            SpecBadgeCell(
+                label = "DISPLAY",
+                value = "${device.refreshRateHz} Hz",
+                subValue = device.resolutionPx,
+                valueColor = palette.inkPrimary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "${device.androidVersion} · Security patch ${device.securityPatch}",
+            style = InstrumentTypography.bodyText,
+            color = palette.inkSecondary
+        )
     }
 }
 
@@ -758,7 +946,8 @@ private fun SpecBadgeCell(
     label: String,
     value: String,
     valueColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subValue: String? = null
 ) {
     val palette = LocalInstrumentPalette.current
     Column(
@@ -770,15 +959,29 @@ private fun SpecBadgeCell(
     ) {
         Text(
             text = label,
-            style = InstrumentTypography.labelCaps.copy(fontSize = 9.5.sp),
-            color = palette.inkSecondary
+            style = InstrumentTypography.labelCaps.copy(fontSize = 9.sp),
+            color = palette.inkSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = value,
-            style = InstrumentTypography.metricSubValue.copy(fontWeight = FontWeight.Bold),
-            color = valueColor
+            style = InstrumentTypography.metricSubValue.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+        if (subValue != null) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subValue,
+                style = InstrumentTypography.labelCaps.copy(fontSize = 8.5.sp),
+                color = palette.inkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

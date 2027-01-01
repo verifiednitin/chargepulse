@@ -74,7 +74,12 @@ data class RawBatteryReading(
     val rawCurrentNow: Int?,
     val rawCurrentAvg: Int?,
     val chargeCounterUah: Int?,
-    val cycleCount: Int?
+    val cycleCount: Int?,
+    val energyCounterNwh: Long? = null,
+    val technology: String? = null,
+    val batteryPresent: Boolean = true,
+    val thermalStatusCode: Int = 0,
+    val isPowerSaveMode: Boolean = false
 )
 
 enum class DetectedUnit {
@@ -110,7 +115,15 @@ data class NormalizedBatteryMetrics(
     val usedAverageFallback: Boolean,
     val rawCurrentValue: Int?,
     val dualCellApplied: Boolean,
-    val calibrationFactorApplied: Double
+    val calibrationFactorApplied: Double,
+    val remainingChargeMah: Double? = null,
+    val remainingEnergyWh: Double? = null,
+    val inferredFullCapacityMah: Double? = null,
+    val cRateEstimate: Double = 0.0,
+    val technology: String? = null,
+    val batteryPresent: Boolean = true,
+    val thermalStatusCode: Int = 0,
+    val isPowerSaveMode: Boolean = false
 ) {
     companion object {
         fun empty(targetPct: Int = 80) = NormalizedBatteryMetrics(

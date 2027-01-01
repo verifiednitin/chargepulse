@@ -182,6 +182,7 @@ class ChargeMonitorService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIcon)
+            .setColor(StatusBarWattIconRenderer.iconColorForWatts(metrics.wattsEstimate))
             .setContentTitle(title)
             .setContentText(compactSummary)
             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))

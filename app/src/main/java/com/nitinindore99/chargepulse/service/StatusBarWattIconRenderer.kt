@@ -17,6 +17,19 @@ data class IconTextSpec(
 
 object StatusBarWattIconRenderer {
 
+    const val COLOR_FAST_GREEN: Int = 0xFF15803D.toInt()
+    const val COLOR_MID_BLACK: Int = Color.BLACK
+    const val COLOR_SLOW_RED: Int = 0xFFDC2626.toInt()
+
+    fun iconColorForWatts(watts: Double): Int {
+        val absW = abs(watts)
+        return when {
+            absW > 20.0 -> COLOR_FAST_GREEN
+            absW < 10.0 -> COLOR_SLOW_RED
+            else -> COLOR_MID_BLACK
+        }
+    }
+
     fun formatIconText(watts: Double, isCharging: Boolean): IconTextSpec {
         val absW = abs(watts)
         val sign = if (!isCharging && watts < -0.5) "-" else ""
@@ -50,23 +63,24 @@ object StatusBarWattIconRenderer {
         canvas.drawColor(Color.TRANSPARENT)
 
         val spec = formatIconText(watts, isCharging)
-        val maxWidth = sizePx * 0.94f
+        val maxWidth = sizePx * 0.96f
 
+        // Match Android system status bar clock weight and normal sans-serif proportions
         val baseScale = when (spec.topLine.length) {
-            1 -> 1.04f
-            2 -> 0.96f
-            else -> 0.84f
+            1 -> 0.86f
+            2 -> 0.78f
+            else -> 0.66f
         }
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = iconColorForWatts(watts)
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            typeface = Typeface.create(Typeface.SANS_SERIF, 500, false)
             textSize = sizePx * baseScale
         }
         val measuredWidth = textPaint.measureText(spec.topLine)
         if (measuredWidth > maxWidth && measuredWidth > 0f) {
-            textPaint.textScaleX = (maxWidth / measuredWidth).coerceIn(0.62f, 1.0f)
+            textPaint.textScaleX = (maxWidth / measuredWidth).coerceIn(0.68f, 1.0f)
         }
 
         val cx = sizePx / 2f

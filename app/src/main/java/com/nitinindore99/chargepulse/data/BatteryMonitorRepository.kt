@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import com.nitinindore99.chargepulse.domain.BatteryMath
 import com.nitinindore99.chargepulse.domain.CalibrationSettings
 import com.nitinindore99.chargepulse.domain.NormalizedBatteryMetrics
@@ -25,6 +26,7 @@ class BatteryMonitorRepository(
 ) {
     private val appContext = context.applicationContext
     private val batteryManager = appContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    private val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _metrics = MutableStateFlow(NormalizedBatteryMetrics.empty())
@@ -83,11 +85,15 @@ class BatteryMonitorRepository(
         val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
         val health = intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
             ?: BatteryManager.BATTERY_HEALTH_UNKNOWN
+        val technology = intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)
+        val batteryPresent = intent?.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true) ?: true
 
         val currentNow = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
         val currentAvg = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
         val chargeCounter = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
             .takeIf { it != Int.MIN_VALUE && it > 0 }
+        val energyCounter = batteryManager.getLongProperty(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER)
+            .takeIf { it != Long.MIN_VALUE && it > 0L }
 
         val cycleCount: Int? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val extraCycles = intent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1) ?: -1
@@ -107,7 +113,12 @@ class BatteryMonitorRepository(
             rawCurrentNow = currentNow,
             rawCurrentAvg = currentAvg,
             chargeCounterUah = chargeCounter,
-            cycleCount = cycleCount
+            cycleCount = cycleCount,
+            energyCounterNwh = energyCounter,
+            technology = technology,
+            batteryPresent = batteryPresent,
+            thermalStatusCode = powerManager.currentThermalStatus,
+            isPowerSaveMode = powerManager.isPowerSaveMode
         )
     }
 }

@@ -37,7 +37,7 @@ android {
         applicationId = "com.nitinindore99.chargepulse"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
+        versionCode = System.getenv("CHARGEPULSE_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

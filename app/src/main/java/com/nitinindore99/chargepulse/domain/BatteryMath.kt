@@ -50,12 +50,30 @@ object BatteryMath {
             null
         }
 
+        val voltageVolts = raw.voltageMv.coerceAtLeast(0) / 1000.0
+        val levelPct = raw.levelPct.coerceIn(0, 100)
+        val remainingChargeMah = raw.chargeCounterUah?.takeIf { it > 0 }?.let { it / 1000.0 }
+        val remainingEnergyWh = raw.energyCounterNwh?.takeIf { it > 0L }?.let { it / 1_000_000_000.0 }
+            ?: remainingChargeMah?.let { mah ->
+                if (voltageVolts > 0.0) (mah * voltageVolts) / 1000.0 else null
+            }
+        val inferredFullCapacityMah = if (remainingChargeMah != null && levelPct in 10..99) {
+            (remainingChargeMah / (levelPct / 100.0)).coerceIn(1500.0, 12000.0)
+        } else {
+            null
+        }
+        val cRate = if (settings.designCapacityMah > 0.0) {
+            abs(calibratedCurrentMa) / settings.designCapacityMah
+        } else {
+            0.0
+        }
+
         return NormalizedBatteryMetrics(
             timestampMs = raw.timestampMs,
             wattsEstimate = watts,
             currentMaEstimate = calibratedCurrentMa,
-            voltageVolts = raw.voltageMv.coerceAtLeast(0) / 1000.0,
-            levelPct = raw.levelPct.coerceIn(0, 100),
+            voltageVolts = voltageVolts,
+            levelPct = levelPct,
             temperatureCelsius = raw.temperatureDeciC / 10.0,
             chargerType = mapPluggedToChargerType(raw.plugged),
             healthStatus = mapHealthStatus(raw.health),
@@ -70,7 +88,15 @@ object BatteryMath {
             usedAverageFallback = currentResult.usedAverageFallback,
             rawCurrentValue = if (currentResult.usedAverageFallback) raw.rawCurrentAvg else raw.rawCurrentNow,
             dualCellApplied = settings.dualCellMultiplier,
-            calibrationFactorApplied = settings.calibrationFactor.coerceIn(MIN_CALIBRATION, MAX_CALIBRATION)
+            calibrationFactorApplied = settings.calibrationFactor.coerceIn(MIN_CALIBRATION, MAX_CALIBRATION),
+            remainingChargeMah = remainingChargeMah,
+            remainingEnergyWh = remainingEnergyWh,
+            inferredFullCapacityMah = inferredFullCapacityMah,
+            cRateEstimate = cRate,
+            technology = raw.technology?.takeIf { it.isNotBlank() },
+            batteryPresent = raw.batteryPresent,
+            thermalStatusCode = raw.thermalStatusCode,
+            isPowerSaveMode = raw.isPowerSaveMode
         )
     }
 

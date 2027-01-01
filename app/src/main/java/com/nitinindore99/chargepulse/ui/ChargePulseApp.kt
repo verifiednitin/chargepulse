@@ -92,10 +92,6 @@ fun ChargePulseApp(
                         settings = settings,
                         alerts = alerts,
                         activeProfile = activeProfile,
-                        onSetChargeLimitPct = {
-                            scope.launch { settingsRepository.setChargeLimitPct(it) }
-                        },
-                        onRefreshNow = { batteryRepository.refreshOnce(recordHistory = true) },
                         onSilenceAlarm = { alarmController.silenceCurrentPlugSession() }
                     )
                     AppTab.SESSIONS -> SessionsScreen(dao = dao)

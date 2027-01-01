@@ -19,6 +19,12 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Cache persistent Android debug keystore for in-place APK upgrades
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: chargepulse-debug-keystore-v1
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -26,6 +32,8 @@ jobs:
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build Debug APK
+        env:
+          CHARGEPULSE_VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload Debug APK artifact
